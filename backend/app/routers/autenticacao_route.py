@@ -84,6 +84,7 @@ def gerar_token_admin(user: AdminUser) -> TokenResponse:
             "role": user.role,
             "restaurant_id": str(user.restaurant_id),
             "type": "admin",
+            "tv": user.token_version,
         },
         expires_delta=expires,
     )

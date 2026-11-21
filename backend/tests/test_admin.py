@@ -1,16 +1,8 @@
 from app.core.seguranca import create_access_token
-
+from app.routers.autenticacao_route import gerar_token_admin
 
 def _gerar_token(user):
-    return create_access_token(
-        data={
-            "sub": str(user.id),
-            "login": user.login,
-            "name": user.name,
-            "role": user.role,
-            "restaurant_id": str(user.restaurant_id),
-        }
-    )
+    return gerar_token_admin(user).access_token
 
 
 class TestTesteAdmin:

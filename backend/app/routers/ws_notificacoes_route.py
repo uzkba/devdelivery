@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
 from app.core.database import get_db
-from app.core.seguranca import decode_access_token
+from app.core.seguranca import decode_access_token, sessao_confere
 from app.core.websockets import manager
 from app.model.models import AdminUser, Client
 
@@ -41,13 +41,15 @@ def _uuid(valor) -> uuid.UUID | None:
 
 def _restaurante_do_usuario(db, token: str) -> uuid.UUID | None:
     payload = _payload(token)
-    if not payload or payload.get("type") == "client":
+    if not payload or payload.get("type") != "admin":
         return None
     usuario_id = _uuid(payload.get("sub"))
     if usuario_id is None:
         return None
     usuario = db.query(AdminUser).filter_by(id=usuario_id).first()
     if not usuario or not usuario.is_active or usuario.role not in PAPEIS_DA_FILA:
+        return None
+    if not sessao_confere(payload, usuario.token_version):
         return None
     return usuario.restaurant_id
 
@@ -61,6 +63,8 @@ def _id_do_cliente(db, token: str) -> uuid.UUID | None:
         return None
     cliente = db.query(Client).filter_by(id=cliente_id).first()
     if not cliente or not getattr(cliente, "is_active", True):
+        return None
+    if not sessao_confere(payload, cliente.token_version):
         return None
     return cliente.id
 

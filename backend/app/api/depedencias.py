@@ -6,7 +6,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.seguranca import JWTError, decode_access_token
+from app.core.seguranca import JWTError, decode_access_token, sessao_confere
 from app.model.models import AdminUser, Client
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 
@@ -22,10 +22,13 @@ def get_current_user(
         detail="Não foi possível validar as credenciais.",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    
+
     try:
         payload = decode_access_token(token)
     except JWTError:
+        raise credentials_exception
+
+    if payload.get("type") != "admin":
         raise credentials_exception
 
     user_id = payload.get("sub")
@@ -38,14 +41,17 @@ def get_current_user(
         raise credentials_exception
 
     user = db.get(AdminUser, uid)
-    
+
     if user is None:
+        raise credentials_exception
+
+    if not sessao_confere(payload, user.token_version):
         raise credentials_exception
 
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Usuário inativo."
+            detail="Usuário inativo.",
         )
 
     return AuthenticatedUser(
@@ -55,7 +61,6 @@ def get_current_user(
         role=user.role,
         restaurant_id=user.restaurant_id,
     )
-
 
 def require_role(*allowed_roles: str):
     def checker(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
@@ -101,6 +106,8 @@ def get_current_client(
 
     client = db.get(Client, cid)
     if client is None:
+        raise credentials_exception
+    if not sessao_confere(payload, client.token_version):
         raise credentials_exception
     if not client.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Cliente inativo.")

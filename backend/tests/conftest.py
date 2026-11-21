@@ -24,7 +24,7 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 from main import app
 from app.core.database import get_db
 from app.core.seguranca import hash_password
-from app.routers.autenticacao_route import create_access_token
+from app.routers.autenticacao_route import create_access_token, gerar_token_admin
 from app.services import pedido_fluxo
 from app.model.models import (
     AdminUser,
@@ -107,15 +107,7 @@ def token_para_cliente(db):
 @pytest.fixture()
 def token_para(db):
     def _token_para(user) -> str:
-        return create_access_token(
-            data={
-                "sub": str(user.id),
-                "login": user.login,
-                "name": user.name,
-                "role": user.role,
-                "restaurant_id": str(user.restaurant_id),
-            }
-        )
+        return gerar_token_admin(user).access_token
     return _token_para
 
 

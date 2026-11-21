@@ -36,5 +36,10 @@ __all__ = [
     "verify_password",
     "create_access_token",
     "decode_access_token",
+    "sessao_confere",
     "JWTError",
 ]
+
+
+def sessao_confere(payload: dict[str, Any], token_version: int) -> bool:
+    return payload.get("tv", 0) == token_version

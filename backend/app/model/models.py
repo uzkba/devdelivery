@@ -118,6 +118,9 @@ class Client(Base):
     name: Mapped[str] = mapped_column("nome", String(150), nullable=False)
     phone: Mapped[str] = mapped_column("telefone", String(20), nullable=False, unique=True)
     is_active: Mapped[bool] = mapped_column("ativo", Boolean, default=True, nullable=False)
+    token_version: Mapped[int] = mapped_column(
+        "versao_token", Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column("criado_em", DateTime, server_default=func.now())
     hashed_password: Mapped[str] = mapped_column("senha_hash", String(255), nullable=False)
 
@@ -167,6 +170,9 @@ class AdminUser(Base):
     password_hash: Mapped[str] = mapped_column("senha_hash", String(255), nullable=False)
     role: Mapped[str] = mapped_column("papel", String(20), nullable=False)
     is_active: Mapped[bool] = mapped_column("ativo", Boolean, default=True, nullable=False)
+    token_version: Mapped[int] = mapped_column(
+        "versao_token", Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = mapped_column("criado_em", DateTime, server_default=func.now())
 
     __table_args__ = (
