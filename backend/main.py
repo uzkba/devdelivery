@@ -21,6 +21,7 @@ from app.routers import (
     ws_notificacoes_route,
     painel_route,
     caixa_route,
+    equipe_route,
 )
 
 app = FastAPI(
@@ -57,6 +58,7 @@ app.include_router(pagamento_admin_route.router)
 app.include_router(ws_notificacoes_route.router)
 app.include_router(painel_route.router)
 app.include_router(caixa_route.router)
+app.include_router(equipe_route.router)
 
 for _router in disponibilidade_route.routers:
     app.include_router(_router)

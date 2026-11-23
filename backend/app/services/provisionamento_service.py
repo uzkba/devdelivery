@@ -1,4 +1,3 @@
-import re
 from dataclasses import dataclass
 
 from sqlalchemy import func
@@ -7,6 +6,11 @@ from sqlalchemy.orm import Session
 
 from app.core.seguranca import hash_password
 from app.core.slug import motivo_slug_invalido
+from app.core.credenciais import (
+    PADRAO_LOGIN as _PADRAO_LOGIN,
+    SENHA_MAX_BYTES,
+    SENHA_MIN_CARACTERES,
+)
 from app.model.models import (
     AdminUser,
     DeliveryChargeMode,
@@ -20,10 +24,6 @@ from app.services.categoria_alimento_service import criar_categorias_iniciais
 
 TEMPO_ENTREGA_PADRAO_MIN = 40
 TEMPO_RETIRADA_PADRAO_MIN = 20
-SENHA_MIN_CARACTERES = 8
-SENHA_MAX_BYTES = 72
-
-_PADRAO_LOGIN = re.compile(r"^[A-Za-z0-9._@+-]{3,60}$")
 
 
 class ProvisionamentoError(ValueError):

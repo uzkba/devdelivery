@@ -184,10 +184,6 @@ class AdminUser(Base):
 
 
 class UserInvite(Base):
-    """Convite para atendente/caixa (RN-A02). Sem e-mail por enquanto: o admin
-    copia o link de definicao de senha. So o hash do token e guardado; ao
-    aceitar, cria-se o AdminUser com login = email e marca-se used_at."""
-
     __tablename__ = "convite_usuario"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
@@ -195,11 +191,12 @@ class UserInvite(Base):
         "restaurante_id", ForeignKey("restaurante.id"), nullable=False
     )
     name: Mapped[str] = mapped_column("nome", String(150), nullable=False)
-    email: Mapped[str] = mapped_column("email", String(150), nullable=False)
+    login: Mapped[str] = mapped_column("login", String(60), nullable=False)
     role: Mapped[str] = mapped_column("papel", String(20), nullable=False)
     token_hash: Mapped[str] = mapped_column("token_hash", String(64), unique=True, nullable=False)
     expires_at: Mapped[datetime] = mapped_column("expira_em", DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column("usado_em", DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column("revogado_em", DateTime(timezone=True))
     created_by: Mapped[uuid.UUID] = mapped_column(
         "criado_por", ForeignKey("usuario_admin.id"), nullable=False
     )
@@ -208,8 +205,10 @@ class UserInvite(Base):
     )
 
     __table_args__ = (
-        CheckConstraint("papel IN ('atendente','caixa')", name="ck_convite_usuario_papel"),
-        Index("idx_convite_usuario_restaurante", "restaurante_id", "email"),
+        CheckConstraint(
+            "papel IN ('atendente','caixa','entregador')", name="ck_convite_usuario_papel"
+        ),
+        Index("idx_convite_usuario_restaurante", "restaurante_id", "login"),
     )
 
 
