@@ -6,11 +6,11 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from app.core.database import get_db
 from app.core.seguranca import decode_access_token, sessao_confere
 from app.core.websockets import manager
+from app.core.permissoes import Permissao, papel_tem
 from app.model.models import AdminUser, Client
 
 router = APIRouter(tags=["WebSockets"])
 
-PAPEIS_DA_FILA = ("admin", "atendente")
 POLICY_VIOLATION = 1008
 
 
@@ -47,7 +47,7 @@ def _restaurante_do_usuario(db, token: str) -> uuid.UUID | None:
     if usuario_id is None:
         return None
     usuario = db.query(AdminUser).filter_by(id=usuario_id).first()
-    if not usuario or not usuario.is_active or usuario.role not in PAPEIS_DA_FILA:
+    if not usuario or not usuario.is_active or not papel_tem(usuario.role, Permissao.PEDIDO_OPERAR):
         return None
     if not sessao_confere(payload, usuario.token_version):
         return None

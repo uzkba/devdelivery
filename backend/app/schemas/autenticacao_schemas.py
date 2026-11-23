@@ -18,3 +18,4 @@ class AuthenticatedUser(BaseModel):
     name: str
     role: str
     restaurant_id: uuid.UUID
+    permissions: list[str] = Field(default_factory=list)

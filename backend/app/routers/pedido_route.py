@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 from app.api.depedencias import (
     AuthenticatedClient,
     get_current_client,
-    get_current_user,
-    require_role,
+    require_permission,
 )
+from app.core.permissoes import Permissao
 from app.core.database import get_db
 from app.core.websockets import manager
 from app.schemas.pedido_schemas import (
@@ -33,7 +33,8 @@ from app.services import notificacao_service, pedido_fluxo, pedido_service, pedi
 
 router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
 
-operador = require_role("admin", "atendente")
+operador = require_permission(Permissao.PEDIDO_OPERAR)
+visualizador = require_permission(Permissao.PEDIDO_VER)
 
 
 @router.post("", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
@@ -69,7 +70,7 @@ def listar_pedidos(
     q: Optional[str] = Query(None, max_length=100),
     aba: Optional[Literal["novos", "em_andamento", "finalizados"]] = Query(None),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user=Depends(visualizador),
 ):
     resultados, total = pedido_service.listar_pedidos(
         db, current_user.restaurant_id, page, page_size, q, aba
@@ -175,7 +176,7 @@ def listar_entregadores(
 def buscar_pedido(
     pedido_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user=Depends(visualizador),
 ):
     return pedido_service.buscar_pedido_por_id(db, pedido_id, current_user.restaurant_id)
 

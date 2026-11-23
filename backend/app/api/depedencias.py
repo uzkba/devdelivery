@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.seguranca import JWTError, decode_access_token, sessao_confere
+from app.core.permissoes import Permissao, papel_tem, permissoes_do_papel
 from app.model.models import AdminUser, Client
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 
@@ -60,7 +61,9 @@ def get_current_user(
         name=user.name,
         role=user.role,
         restaurant_id=user.restaurant_id,
+        permissions=sorted(p.value for p in permissoes_do_papel(user.role)),
     )
+
 
 def require_role(*allowed_roles: str):
     def checker(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
@@ -71,6 +74,18 @@ def require_role(*allowed_roles: str):
             )
         return current_user
     return checker
+
+
+def require_permission(permissao: Permissao):
+    def checker(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
+        if not papel_tem(current_user.role, permissao):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Você não tem permissão para executar esta ação.",
+            )
+        return current_user
+    return checker
+
 
 @dataclass
 class AuthenticatedClient:
