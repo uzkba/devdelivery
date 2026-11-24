@@ -14,6 +14,18 @@ from app.schemas.autenticacao_schemas import AuthenticatedUser
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/token/admin")
 
 
+def montar_usuario_autenticado(user: AdminUser) -> AuthenticatedUser:
+    return AuthenticatedUser(
+        id=user.id,
+        login=user.login,
+        name=user.name,
+        contact=user.contact,
+        role=user.role,
+        restaurant_id=user.restaurant_id,
+        permissions=sorted(p.value for p in permissoes_do_papel(user.role)),
+    )
+
+
 def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
@@ -55,14 +67,7 @@ def get_current_user(
             detail="Usuário inativo.",
         )
 
-    return AuthenticatedUser(
-        id=user.id,
-        login=user.login,
-        name=user.name,
-        role=user.role,
-        restaurant_id=user.restaurant_id,
-        permissions=sorted(p.value for p in permissoes_do_papel(user.role)),
-    )
+    return montar_usuario_autenticado(user)
 
 
 def require_role(*allowed_roles: str):
