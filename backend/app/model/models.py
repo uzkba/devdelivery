@@ -166,6 +166,7 @@ class AdminUser(Base):
         "restaurante_id", ForeignKey("restaurante.id"), nullable=False
     )
     name: Mapped[str] = mapped_column("nome", String(150), nullable=False)
+    contact: Mapped[str | None] = mapped_column("contato", String(150))
     login: Mapped[str] = mapped_column("login", String(60), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column("senha_hash", String(255), nullable=False)
     role: Mapped[str] = mapped_column("papel", String(20), nullable=False)
@@ -191,6 +192,7 @@ class UserInvite(Base):
         "restaurante_id", ForeignKey("restaurante.id"), nullable=False
     )
     name: Mapped[str] = mapped_column("nome", String(150), nullable=False)
+    contact: Mapped[str | None] = mapped_column("contato", String(150))
     login: Mapped[str] = mapped_column("login", String(60), nullable=False)
     role: Mapped[str] = mapped_column("papel", String(20), nullable=False)
     token_hash: Mapped[str] = mapped_column("token_hash", String(64), unique=True, nullable=False)

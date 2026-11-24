@@ -1,6 +1,8 @@
 import hashlib
 import secrets
 import uuid
+import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
@@ -52,6 +54,27 @@ def _convite_pendente_do_login(db: Session, login: str) -> UserInvite | None:
     )
 
 
+def _login_sugerido(db: Session, name: str) -> str:
+    texto = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    palavras = re.findall(r"[a-z0-9]+", texto.lower())
+    if len(palavras) >= 2:
+        base = f"{palavras[0]}.{palavras[-1]}"
+    elif palavras:
+        base = palavras[0]
+    else:
+        base = "usuario"
+    base = base[:50]
+    if len(base) < 3:
+        base = "usuario"
+
+    candidato = base
+    n = 1
+    while _login_em_uso(db, candidato) or _convite_pendente_do_login(db, candidato) is not None:
+        n += 1
+        candidato = f"{base}{n}"
+    return candidato
+
+
 def _do_restaurante(db: Session, convite_id: uuid.UUID, restaurant_id: uuid.UUID) -> UserInvite:
     convite = (
         db.query(UserInvite)
@@ -75,30 +98,38 @@ def criar_convite(
     restaurant_id: uuid.UUID,
     criador_id: uuid.UUID,
     name: str,
-    login: str,
+    login: str | None,
     role: str,
+    contact: str | None = None,
 ) -> tuple[UserInvite, str]:
     name = name.strip()
-    login = login.strip()
+    contact = (contact or "").strip() or None
+    login = (login or "").strip()
     if not 2 <= len(name) <= 150:
         raise _erro(422, "O nome deve ter entre 2 e 150 caracteres.")
-    motivo = motivo_login_invalido(login)
-    if motivo is not None:
-        raise _erro(422, motivo)
     if role not in PAPEIS_CONVIDAVEIS:
         raise _erro(422, "Papel inválido para convite.")
-    if _login_em_uso(db, login):
-        raise _erro(409, f"O login '{login}' já está em uso.")
-    if _convite_pendente_do_login(db, login) is not None:
-        raise _erro(
-            409, "Já existe um convite pendente para este login. Reenvie ou revogue o anterior."
-        )
+
+    if login:
+        motivo = motivo_login_invalido(login)
+        if motivo is not None:
+            raise _erro(422, motivo)
+        if _login_em_uso(db, login):
+            raise _erro(409, f"O login '{login}' já está em uso.")
+        if _convite_pendente_do_login(db, login) is not None:
+            raise _erro(
+                409,
+                "Já existe um convite pendente para este login. Reenvie ou revogue o anterior.",
+            )
+    else:
+        login = _login_sugerido(db, name)
 
     token = secrets.token_urlsafe(32)
     convite = UserInvite(
         restaurant_id=restaurant_id,
         name=name,
         login=login,
+        contact=contact,
         role=role,
         token_hash=_hash_token(token),
         expires_at=_agora() + timedelta(hours=CONVITE_VALIDADE_HORAS),
@@ -176,6 +207,7 @@ def aceitar_convite(db: Session, token: str, senha: str) -> AdminUser:
         restaurant_id=convite.restaurant_id,
         name=convite.name,
         login=convite.login,
+        contact=convite.contact,
         password_hash=hash_password(senha),
         role=convite.role,
         is_active=True,

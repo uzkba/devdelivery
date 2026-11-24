@@ -37,3 +37,11 @@ def permissoes_do_papel(papel: str) -> frozenset[Permissao]:
 
 def papel_tem(papel: str, permissao: Permissao) -> bool:
     return permissao in permissoes_do_papel(papel)
+
+
+ROTULO_E_RESUMO_DO_PAPEL: dict[str, tuple[str, str]] = {
+    "admin": ("Administrador", "Acesso total, inclusive Ajustes"),
+    "atendente": ("Atendente", "Pedidos e esgotar itens do dia"),
+    "caixa": ("Caixa", "Caixa, relatórios e fechamento do dia"),
+    "entregador": ("Entregador", "Só as próprias entregas"),
+}

@@ -5,10 +5,17 @@ from sqlalchemy.orm import Session
 
 from app.api.depedencias import require_permission
 from app.core.database import get_db
-from app.core.permissoes import Permissao
+from app.core.permissoes import ROTULO_E_RESUMO_DO_PAPEL, Permissao, permissoes_do_papel
 from app.model.models import UserInvite
-from app.schemas.equipe_schemas import ConviteCreateIn, ConviteCriadoOut, ConviteOut
-from app.services import convite_service
+from app.schemas.equipe_schemas import (
+    ConviteCreateIn,
+    ConviteCriadoOut,
+    ConviteOut,
+    MembroOut,
+    MembroUpdateIn,
+    PapelOut,
+)
+from app.services import convite_service, equipe_service
 
 router = APIRouter(prefix="/admin/equipe", tags=["Equipe"])
 
@@ -20,6 +27,7 @@ def _convite_out(convite: UserInvite) -> ConviteOut:
         id=convite.id,
         name=convite.name,
         login=convite.login,
+        contact=convite.contact,
         role=convite.role,
         status=convite_service.status_do_convite(convite),
         expires_at=convite.expires_at,
@@ -35,6 +43,46 @@ def _convite_criado_out(convite: UserInvite, token: str) -> ConviteCriadoOut:
     )
 
 
+# --- pessoas ---------------------------------------------------------------
+@router.get("", response_model=list[MembroOut])
+def listar_membros(
+    db: Session = Depends(get_db),
+    admin=Depends(gestor),
+):
+    return equipe_service.listar_membros(db, admin.restaurant_id)
+
+
+@router.get("/papeis", response_model=list[PapelOut])
+def listar_papeis(admin=Depends(gestor)):
+    return [
+        PapelOut(
+            role=papel,
+            label=rotulo,
+            description=resumo,
+            permissions=sorted(p.value for p in permissoes_do_papel(papel)),
+        )
+        for papel, (rotulo, resumo) in ROTULO_E_RESUMO_DO_PAPEL.items()
+    ]
+
+
+@router.patch("/{membro_id}", response_model=MembroOut)
+def atualizar_membro(
+    membro_id: uuid.UUID,
+    payload: MembroUpdateIn,
+    db: Session = Depends(get_db),
+    admin=Depends(gestor),
+):
+    mudancas = {
+        campo: valor
+        for campo, valor in payload.model_dump(exclude_unset=True).items()
+        if campo == "contact" or valor is not None
+    }
+    return equipe_service.atualizar_membro(
+        db, admin.restaurant_id, admin.id, membro_id, mudancas
+    )
+
+
+# --- convites --------------------------------------------------------------
 @router.post("/convites", response_model=ConviteCriadoOut, status_code=status.HTTP_201_CREATED)
 def criar_convite(
     payload: ConviteCreateIn,
@@ -42,7 +90,13 @@ def criar_convite(
     admin=Depends(gestor),
 ):
     convite, token = convite_service.criar_convite(
-        db, admin.restaurant_id, admin.id, payload.name, payload.login, payload.role
+        db,
+        admin.restaurant_id,
+        admin.id,
+        payload.name,
+        payload.login,
+        payload.role,
+        payload.contact,
     )
     return _convite_criado_out(convite, token)
 
