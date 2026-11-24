@@ -37,12 +37,8 @@ def atualizar_membro(
     ator_id: uuid.UUID,
     membro_id: uuid.UUID,
     mudancas: dict,
-) -> AdminUser:
-    """Edita nome, contato, papel e acesso. `mudancas` só traz o que foi enviado."""
+) -> tuple[AdminUser, bool]:
     membro = _buscar(db, restaurant_id, membro_id)
-
-    # Trava os admins ativos do restaurante: duas edições simultâneas não podem,
-    # juntas, deixar o restaurante sem administrador.
     admins_ativos = {
         linha.id
         for linha in db.query(AdminUser.id)
@@ -87,11 +83,10 @@ def atualizar_membro(
     membro.role = novo_papel
     membro.is_active = novo_ativo
 
-    # Sessões abertas morrem ao mudar o papel ou desativar: a pessoa entra de novo
-    # já com o papel certo (ou não entra).
-    if mudou_papel or desativando:
+    sessoes_revogadas = mudou_papel or desativando
+    if sessoes_revogadas:
         membro.token_version += 1
 
     db.commit()
     db.refresh(membro)
-    return membro
+    return membro, sessoes_revogadas

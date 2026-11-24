@@ -34,8 +34,27 @@ class ConnectionManager:
             except Exception:
                 cls._desconectar(grupo, connection, chave)
 
-    async def connect(self, websocket: WebSocket, restaurant_id: uuid.UUID):
+    async def connect(
+        self,
+        websocket: WebSocket,
+        restaurant_id: uuid.UUID,
+        user_id: uuid.UUID | None = None,
+    ):
+        if user_id is not None:
+            websocket.state.usuario_id = user_id
         await self._conectar(self.active_connections, websocket, restaurant_id)
+
+    async def desconectar_usuario(self, user_id: uuid.UUID, code: int = 1008) -> None:
+        """Fecha todos os sockets da equipe que pertencem a esta pessoa."""
+        for restaurant_id, conexoes in list(self.active_connections.items()):
+            for websocket in list(conexoes):
+                if getattr(websocket.state, "usuario_id", None) != user_id:
+                    continue
+                self._desconectar(self.active_connections, websocket, restaurant_id)
+                try:
+                    await websocket.close(code=code)
+                except Exception:
+                    pass
 
     def disconnect(self, websocket: WebSocket, restaurant_id: uuid.UUID):
         self._desconectar(self.active_connections, websocket, restaurant_id)

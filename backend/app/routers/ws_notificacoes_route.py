@@ -39,7 +39,7 @@ def _uuid(valor) -> uuid.UUID | None:
         return None
 
 
-def _restaurante_do_usuario(db, token: str) -> uuid.UUID | None:
+def _usuario_da_fila(db, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
     payload = _payload(token)
     if not payload or payload.get("type") != "admin":
         return None
@@ -51,7 +51,7 @@ def _restaurante_do_usuario(db, token: str) -> uuid.UUID | None:
         return None
     if not sessao_confere(payload, usuario.token_version):
         return None
-    return usuario.restaurant_id
+    return usuario.restaurant_id, usuario.id
 
 
 def _id_do_cliente(db, token: str) -> uuid.UUID | None:
@@ -77,15 +77,16 @@ async def _manter_aberta(websocket: WebSocket) -> None:
 @router.websocket("/ws/restaurante")
 async def websocket_restaurante(websocket: WebSocket, token: str = Query(...)):
     with _sessao(websocket) as db:
-        restaurant_id = _restaurante_do_usuario(db, token)
-    if restaurant_id is None:
+        dados = _usuario_da_fila(db, token)
+    if dados is None:
         await websocket.close(code=POLICY_VIOLATION)
         return
+    restaurant_id, usuario_id = dados
 
-    await manager.connect(websocket, restaurant_id)
+    await manager.connect(websocket, restaurant_id, usuario_id)
     try:
         await _manter_aberta(websocket)
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
         manager.disconnect(websocket, restaurant_id)

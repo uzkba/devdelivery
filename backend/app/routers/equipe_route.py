@@ -1,6 +1,7 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Response, status
+from app.core.websockets import manager
 from sqlalchemy.orm import Session
 
 from app.api.depedencias import require_permission
@@ -69,6 +70,7 @@ def listar_papeis(admin=Depends(gestor)):
 def atualizar_membro(
     membro_id: uuid.UUID,
     payload: MembroUpdateIn,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     admin=Depends(gestor),
 ):
@@ -77,9 +79,12 @@ def atualizar_membro(
         for campo, valor in payload.model_dump(exclude_unset=True).items()
         if campo == "contact" or valor is not None
     }
-    return equipe_service.atualizar_membro(
+    membro, sessoes_revogadas = equipe_service.atualizar_membro(
         db, admin.restaurant_id, admin.id, membro_id, mudancas
     )
+    if sessoes_revogadas:
+        background_tasks.add_task(manager.desconectar_usuario, membro.id)
+    return membro
 
 
 # --- convites --------------------------------------------------------------
