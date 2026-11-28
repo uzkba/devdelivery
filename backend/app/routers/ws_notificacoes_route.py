@@ -103,7 +103,7 @@ async def websocket_cliente(websocket: WebSocket, token: str = Query(...)):
     await manager.connect_client(websocket, client_id)
     try:
         await _manter_aberta(websocket)
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
         manager.disconnect_client(websocket, client_id)

@@ -68,6 +68,14 @@ class ConnectionManager:
     def disconnect_client(self, websocket: WebSocket, client_id: uuid.UUID):
         self._desconectar(self.client_connections, websocket, client_id)
 
+    async def desconectar_cliente(self, client_id: uuid.UUID, code: int = 1008) -> None:
+        for websocket in list(self.client_connections.get(client_id, [])):
+            self._desconectar(self.client_connections, websocket, client_id)
+            try:
+                await websocket.close(code=code)
+            except Exception:
+                pass
+
     async def broadcast_to_client(self, client_id: uuid.UUID, message: dict):
         await self._difundir(self.client_connections, client_id, message)
 
