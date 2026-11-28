@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.api.depedencias import require_role
+from app.api.depedencias import require_permission
+from app.core.permissoes import Permissao
 from app.model.models import Combo
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.combo_schemas import ComboIn, ComboListOut, ComboOut
@@ -13,7 +14,7 @@ from app.services import combo_service as service, disponibilidade_service as di
 
 router = APIRouter(prefix="/admin/combos", tags=["Admin - Combos"])
 
-require_admin = require_role("admin")
+require_admin = require_permission(Permissao.CATALOGO_GERENCIAR)
 
 
 @router.post("", response_model=ComboOut, status_code=status.HTTP_201_CREATED)
