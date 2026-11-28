@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.depedencias import require_role
+from app.api.depedencias import require_permission
 from app.core.database import get_db
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.disponibilidade_schemas import (
@@ -15,13 +15,13 @@ from app.schemas.disponibilidade_schemas import (
 )
 from app.services import alimento_service, combo_service, marmita_service
 from app.services import disponibilidade_service as service
+from app.core.permissoes import Permissao
 
-require_admin = require_role("admin")
-require_esgotar = require_role("admin", "atendente")  # o atendente esgota no balcao
+require_admin = require_permission(Permissao.CATALOGO_GERENCIAR)
+require_esgotar = require_permission(Permissao.ITEM_ESGOTAR)
 
 
 def _criar_router(prefixo: str, tag: str, buscar) -> APIRouter:
-    """`buscar(db, restaurant_id, alvo_id)` devolve o item do restaurante ou levanta 404."""
     router = APIRouter(prefix=prefixo, tags=[tag])
 
     @router.get("/{alvo_id}/disponibilidade", response_model=DisponibilidadeOut)
