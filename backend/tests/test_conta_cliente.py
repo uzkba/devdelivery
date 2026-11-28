@@ -217,3 +217,25 @@ def test_manager_fecha_so_os_sockets_do_cliente():
 
 def test_manager_sem_conexoes_do_cliente_nao_quebra():
     asyncio.run(ConnectionManager().desconectar_cliente(uuid.uuid4()))
+
+
+def test_cadastro_ignora_espacos_nas_pontas_do_telefone(client):
+    corpo = {"name": "Bia", "phone": " 11955550000 ", "password": "senha1234"}
+    r = client.post("/clientes/registrar", json=corpo)
+    assert r.status_code == 201
+    assert r.json()["phone"] == "11955550000"
+
+    login = client.post(
+        "/clientes/login", json={"phone": " 11955550000", "password": "senha1234"}
+    )
+    assert login.status_code == 200
+
+
+def test_cadastro_nao_duplica_telefone_com_espacos(client, cliente):
+    corpo = {"name": "Outro", "phone": f" {cliente.phone} ", "password": "senha1234"}
+    assert client.post("/clientes/registrar", json=corpo).status_code == 409
+
+
+def test_cadastro_com_nome_em_branco(client):
+    corpo = {"name": "   ", "phone": "11955551111", "password": "senha1234"}
+    assert client.post("/clientes/registrar", json=corpo).status_code == 422

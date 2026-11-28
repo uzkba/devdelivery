@@ -7,8 +7,7 @@ from sqlalchemy.orm import Session
 from app.core.credenciais import SENHA_MAX_BYTES, motivo_senha_invalida
 from app.core.seguranca import hash_password, verify_password
 from app.model.models import Client
-
-TELEFONE_EM_USO = "Este telefone já está em uso."
+from app.services.cliente_service import TELEFONE_EM_USO, normalizar_telefone
 
 
 def _erro(codigo: int, detalhe: str) -> HTTPException:
@@ -39,7 +38,7 @@ def atualizar_perfil(db: Session, client_id: uuid.UUID, mudancas: dict) -> Clien
 
     telefone = None
     if "phone" in mudancas:
-        candidato = mudancas["phone"].strip()
+        candidato = normalizar_telefone(mudancas["phone"])
         if not 8 <= len(candidato) <= 20:
             raise _erro(422, "O telefone deve ter entre 8 e 20 caracteres.")
         if candidato != cliente.phone:

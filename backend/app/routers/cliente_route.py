@@ -18,6 +18,7 @@ from app.core.seguranca import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
 )
 from app.core.websockets import manager
+from app.core.credenciais import motivo_senha_invalida
 from app.schemas.autenticacao_schemas import AuthenticatedUser, TokenResponse
 from app.schemas.cliente_schemas import (
     ClienteCreate,
@@ -29,6 +30,7 @@ from app.schemas.cliente_schemas import (
 )
 from app.model.models import Client
 from app.services import cliente_service, conta_cliente_service
+
 
 router = APIRouter(prefix="/clientes", tags=["Clientes"])
 
@@ -59,6 +61,10 @@ def registrar_cliente(
     payload: ClienteRegistrarIn,
     db: Session = Depends(get_db),
 ):
+    motivo = motivo_senha_invalida(payload.password)
+    if motivo is not None:
+        raise HTTPException(status_code=422, detail=motivo)
+    
     return cliente_service.criar_cliente(
         db, payload.name, payload.phone, hashed_password=hash_password(payload.password)
     )
@@ -66,7 +72,9 @@ def registrar_cliente(
 
 @router.post("/login", response_model=TokenResponse)
 def login_cliente(payload: ClienteLoginIn, db: Session = Depends(get_db)) -> TokenResponse:
-    cliente = db.scalar(select(Client).where(Client.phone == payload.phone))
+    cliente = db.scalar(
+        select(Client).where(Client.phone == cliente_service.normalizar_telefone(payload.phone))
+    )
 
     if cliente is None or not verify_password(payload.password, cliente.hashed_password):
         raise HTTPException(status_code=401, detail="Telefone ou senha inválidos.")
