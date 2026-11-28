@@ -30,6 +30,9 @@ def test_papel_desconhecido_nao_tem_nada():
         ("caixa", Permissao.ITEM_ESGOTAR, False),
         ("entregador", Permissao.PEDIDO_VER, False),
         ("entregador", Permissao.CATALOGO_LER, False),
+        ("entregador", Permissao.ENTREGA_PROPRIA, True),
+        ("atendente", Permissao.ENTREGA_PROPRIA, False),
+        ("caixa", Permissao.ENTREGA_PROPRIA, False),
     ],
 )
 def test_matriz(papel, permissao, esperado):

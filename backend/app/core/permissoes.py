@@ -15,6 +15,7 @@ class Permissao(StrEnum):
     CAIXA_REABRIR = "caixa.reabrir"
     RELATORIO_VER = "relatorio.ver"
     EQUIPE_GERENCIAR = "equipe.gerenciar"
+    ENTREGA_PROPRIA = "entrega.propria"
 
 
 _P = Permissao
@@ -27,7 +28,7 @@ PERMISSOES_POR_PAPEL: dict[str, frozenset[Permissao]] = {
     "caixa": frozenset(
         {_P.CATALOGO_LER, _P.PEDIDO_VER, _P.CLIENTE_ATENDER, _P.CAIXA_OPERAR, _P.RELATORIO_VER}
     ),
-    "entregador": frozenset(),
+    "entregador": frozenset({_P.ENTREGA_PROPRIA}),
 }
 
 

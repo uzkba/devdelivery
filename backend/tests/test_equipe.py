@@ -139,7 +139,7 @@ def test_papeis_vem_do_backend(client, admin_headers):
     assert r.status_code == 200
     por_papel = {p["role"]: p for p in r.json()}
     assert list(por_papel) == ["admin", "atendente", "caixa", "entregador"]
-    assert por_papel["entregador"]["permissions"] == []
+    assert por_papel["entregador"]["permissions"] == ["entrega.propria"]
     assert "equipe.gerenciar" in por_papel["admin"]["permissions"]
     assert "equipe.gerenciar" not in por_papel["atendente"]["permissions"]
 
