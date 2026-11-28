@@ -4,8 +4,9 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.depedencias import require_role
+from app.api.depedencias import require_permission
 from app.core.database import get_db
+from app.core.permissoes import Permissao
 from app.schemas.caixa_schemas import (
     AbrirCaixaIn,
     CaixaDiaOut,
@@ -24,7 +25,7 @@ router = APIRouter(prefix="/caixa", tags=["Caixa"])
 def abrir_caixa(
     payload: AbrirCaixaIn | None = None,
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin", "caixa")),
+    current_user=Depends(require_permission(Permissao.CAIXA_OPERAR)),
 ):
     dia = payload.data if payload else None
     caixa = caixa_dia_service.abrir_caixa(db, current_user.restaurant_id, dia, current_user.id)
@@ -35,7 +36,7 @@ def abrir_caixa(
 def caixa_do_dia(
     data: date | None = Query(None),
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin", "caixa")),
+    current_user=Depends(require_permission(Permissao.CAIXA_OPERAR)),
 ):
     return caixa_dia_service.resumo_do_dia(db, current_user.restaurant_id, data)
 
@@ -44,7 +45,7 @@ def caixa_do_dia(
 def fechar_caixa(
     payload: FecharCaixaIn,
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin", "caixa")),
+    current_user=Depends(require_permission(Permissao.CAIXA_OPERAR)),
 ):
     return caixa_dia_service.fechar(db, current_user.restaurant_id, payload, current_user.id)
 
@@ -53,7 +54,7 @@ def fechar_caixa(
 def reabrir_caixa(
     payload: ReabrirCaixaIn,
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin")),
+    current_user=Depends(require_permission(Permissao.CAIXA_REABRIR)),
 ):
     caixa = caixa_dia_service.reabrir_caixa(
         db, current_user.restaurant_id, payload.data, current_user.id
@@ -67,7 +68,7 @@ def movimentos_do_dia(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin", "caixa")),
+    current_user=Depends(require_permission(Permissao.CAIXA_OPERAR)),
 ):
     return caixa_historico_service.listar_movimentos(
         db, current_user.restaurant_id, data, page, page_size
@@ -82,7 +83,7 @@ def historico_de_fechamentos(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin", "caixa")),
+    current_user=Depends(require_permission(Permissao.CAIXA_OPERAR)),
 ):
     return caixa_historico_service.listar_historico(
         db, current_user.restaurant_id, page, page_size, data_inicio, data_fim, com_diferenca
@@ -93,7 +94,7 @@ def historico_de_fechamentos(
 def detalhe_do_fechamento(
     fechamento_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin", "caixa")),
+    current_user=Depends(require_permission(Permissao.CAIXA_OPERAR)),
 ):
     return caixa_historico_service.detalhe_fechamento(
         db, current_user.restaurant_id, fechamento_id

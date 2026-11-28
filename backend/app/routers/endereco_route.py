@@ -5,9 +5,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.api.depedencias import AuthenticatedClient, require_role, get_current_client
+from app.api.depedencias import AuthenticatedClient, require_permission, get_current_client
+from app.core.permissoes import Permissao
 from app.model.models import Client, CustomerAddress
-from app.api.depedencias import require_role, get_current_client
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.endereco_schemas import EnderecoCreate, EnderecoOut, EnderecoUpdate
 
@@ -130,7 +130,7 @@ def criar_endereco_staff(
     cliente_id: uuid.UUID,
     endereco: EnderecoCreate,
     db: Session = Depends(get_db),
-    usuario: AuthenticatedUser = Depends(require_role("admin", "atendente", "caixa")),
+    usuario: AuthenticatedUser = Depends(require_permission(Permissao.CLIENTE_ATENDER)),
 ):
     _get_cliente_ou_404(cliente_id, db)
     novo_endereco = CustomerAddress(client_id=cliente_id, **endereco.model_dump())
@@ -148,7 +148,7 @@ def criar_endereco_staff(
 def listar_enderecos_staff(
     cliente_id: uuid.UUID,
     db: Session = Depends(get_db),
-    usuario: AuthenticatedUser = Depends(require_role("admin", "atendente", "caixa")),
+    usuario: AuthenticatedUser = Depends(require_permission(Permissao.CLIENTE_ATENDER)),
 ):
     _get_cliente_ou_404(cliente_id, db)
     return db.query(CustomerAddress).filter(CustomerAddress.client_id == cliente_id).all()
@@ -160,7 +160,7 @@ def atualizar_endereco_staff(
     endereco_id: uuid.UUID,
     dados: EnderecoUpdate,
     db: Session = Depends(get_db),
-    usuario: AuthenticatedUser = Depends(require_role("admin", "atendente", "caixa")),
+    usuario: AuthenticatedUser = Depends(require_permission(Permissao.CLIENTE_ATENDER)),
 ):
     _get_cliente_ou_404(cliente_id, db)
     endereco = _get_endereco_ou_404(cliente_id, endereco_id, db)
@@ -186,7 +186,7 @@ def deletar_endereco_staff(
     cliente_id: uuid.UUID,
     endereco_id: uuid.UUID,
     db: Session = Depends(get_db),
-    usuario: AuthenticatedUser = Depends(require_role("admin", "atendente", "caixa")),
+    usuario: AuthenticatedUser = Depends(require_permission(Permissao.CLIENTE_ATENDER)),
 ):
     _get_cliente_ou_404(cliente_id, db)
     endereco = _get_endereco_ou_404(cliente_id, endereco_id, db)

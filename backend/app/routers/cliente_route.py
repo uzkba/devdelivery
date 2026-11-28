@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 from datetime import timedelta
 
 from app.core.database import get_db
-from app.api.depedencias import require_role
+from app.api.depedencias import require_permission
+from app.core.permissoes import Permissao
 from app.core.seguranca import (
     hash_password,
     verify_password,
@@ -28,7 +29,7 @@ router = APIRouter(prefix="/clientes", tags=["Clientes"])
 def criar_cliente(
     cliente: ClienteCreate,
     db: Session = Depends(get_db),
-    admin: AuthenticatedUser = Depends(require_role("admin")),
+    admin: AuthenticatedUser = Depends(require_permission(Permissao.CLIENTE_GERENCIAR)),
 ):
     return cliente_service.criar_cliente(db, cliente.name, cliente.phone)
 
