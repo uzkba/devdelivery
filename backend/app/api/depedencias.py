@@ -70,17 +70,6 @@ def get_current_user(
     return montar_usuario_autenticado(user)
 
 
-def require_role(*allowed_roles: str):
-    def checker(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
-        if current_user.role not in allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Você não tem permissão para executar esta ação.",
-            )
-        return current_user
-    return checker
-
-
 def require_permission(permissao: Permissao):
     def checker(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
         if not papel_tem(current_user.role, permissao):
