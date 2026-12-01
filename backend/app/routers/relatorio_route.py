@@ -4,7 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.api.depedencias import get_current_user, get_db, require_role
+from app.api.depedencias import get_current_user, get_db, require_permission
+from app.core.permissoes import Permissao
 from app.schemas.relatorio_schemas import (
     HorariosDePicoOut,
     ItensCampeoesOut,
@@ -47,7 +48,7 @@ def relatorio_vendas(
     data_inicio: date = Query(...),
     data_fim: date = Query(...),
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin", "caixa")),
+    current_user=Depends(require_permission(Permissao.RELATORIO_VER)),
 ):
     return relatorio_vendas_service.vendas_por_periodo(
         db, current_user.restaurant_id, data_inicio, data_fim
@@ -60,7 +61,7 @@ def relatorio_itens_campeoes(
     data_fim: date = Query(...),
     limite: int = Query(10, ge=1, le=50),
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin", "caixa")),
+    current_user=Depends(require_permission(Permissao.RELATORIO_VER)),
 ):
     return relatorio_vendas_service.itens_campeoes(
         db, current_user.restaurant_id, data_inicio, data_fim, limite
@@ -72,7 +73,7 @@ def relatorio_horarios_de_pico(
     data_inicio: date = Query(...),
     data_fim: date = Query(...),
     db: Session = Depends(get_db),
-    current_user=Depends(require_role("admin", "caixa")),
+    current_user=Depends(require_permission(Permissao.RELATORIO_VER)),
 ):
     return relatorio_vendas_service.horarios_de_pico(
         db, current_user.restaurant_id, data_inicio, data_fim

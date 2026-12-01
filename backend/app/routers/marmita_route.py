@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 from app.model.models import MealBox, MealBoxKind
 from app.core.database import get_db
-from app.api.depedencias import require_role
+from app.api.depedencias import require_permission
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.marmita_schemas import (
     AtivoIn,
@@ -12,10 +12,11 @@ from app.schemas.marmita_schemas import (
     MarmitaOut,
 )
 from app.services import marmita_service as service, disponibilidade_service as disponibilidade
+from app.core.permissoes import Permissao
 
 router = APIRouter(prefix="/admin/marmitas", tags=["Admin - Marmitas"])
 
-require_admin = require_role("admin")
+require_admin = require_permission(Permissao.CATALOGO_GERENCIAR)
 
 
 @router.post("", response_model=MarmitaOut, status_code=status.HTTP_201_CREATED)

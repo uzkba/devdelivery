@@ -1,5 +1,6 @@
-from app.core.seguranca import create_access_token
+from app.routers.autenticacao_route import gerar_token_admin
 from app.model.models import Client
+
 from fastapi import Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 
@@ -9,15 +10,7 @@ def cliente_payload(phone="11999990001"):
 
 
 def token_para(user) -> str:
-    return create_access_token(
-        data={
-            "sub": str(user.id),
-            "login": user.login,
-            "name": user.name,
-            "role": user.role,
-            "restaurant_id": str(user.restaurant_id),
-        }
-    )
+    return gerar_token_admin(user).access_token
 
 
 def auth_headers(user) -> dict:

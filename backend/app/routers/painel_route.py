@@ -1,16 +1,17 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.depedencias import require_role
+from app.api.depedencias import require_permission
 from app.core.database import get_db
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.painel_schemas import AvisosOut, HojeOut
 from app.services import painel_avisos_service, painel_hoje_service
+from app.core.permissoes import Permissao
 
 router = APIRouter(prefix="/painel", tags=["Painel"])
 
-require_admin = require_role("admin")
-operador = require_role("admin", "atendente")
+require_admin = require_permission(Permissao.PAINEL_GERENCIAR)
+operador = require_permission(Permissao.PEDIDO_OPERAR)
 
 
 @router.get("/hoje", response_model=HojeOut)

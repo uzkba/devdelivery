@@ -4,13 +4,13 @@ from contextlib import contextmanager
 from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
 from app.core.database import get_db
-from app.core.seguranca import decode_access_token
+from app.core.seguranca import decode_access_token, sessao_confere
 from app.core.websockets import manager
+from app.core.permissoes import Permissao, papel_tem
 from app.model.models import AdminUser, Client
 
 router = APIRouter(tags=["WebSockets"])
 
-PAPEIS_DA_FILA = ("admin", "atendente")
 POLICY_VIOLATION = 1008
 
 
@@ -39,17 +39,19 @@ def _uuid(valor) -> uuid.UUID | None:
         return None
 
 
-def _restaurante_do_usuario(db, token: str) -> uuid.UUID | None:
+def _usuario_da_fila(db, token: str) -> tuple[uuid.UUID, uuid.UUID] | None:
     payload = _payload(token)
-    if not payload or payload.get("type") == "client":
+    if not payload or payload.get("type") != "admin":
         return None
     usuario_id = _uuid(payload.get("sub"))
     if usuario_id is None:
         return None
     usuario = db.query(AdminUser).filter_by(id=usuario_id).first()
-    if not usuario or not usuario.is_active or usuario.role not in PAPEIS_DA_FILA:
+    if not usuario or not usuario.is_active or not papel_tem(usuario.role, Permissao.PEDIDO_OPERAR):
         return None
-    return usuario.restaurant_id
+    if not sessao_confere(payload, usuario.token_version):
+        return None
+    return usuario.restaurant_id, usuario.id
 
 
 def _id_do_cliente(db, token: str) -> uuid.UUID | None:
@@ -62,6 +64,8 @@ def _id_do_cliente(db, token: str) -> uuid.UUID | None:
     cliente = db.query(Client).filter_by(id=cliente_id).first()
     if not cliente or not getattr(cliente, "is_active", True):
         return None
+    if not sessao_confere(payload, cliente.token_version):
+        return None
     return cliente.id
 
 
@@ -73,15 +77,16 @@ async def _manter_aberta(websocket: WebSocket) -> None:
 @router.websocket("/ws/restaurante")
 async def websocket_restaurante(websocket: WebSocket, token: str = Query(...)):
     with _sessao(websocket) as db:
-        restaurant_id = _restaurante_do_usuario(db, token)
-    if restaurant_id is None:
+        dados = _usuario_da_fila(db, token)
+    if dados is None:
         await websocket.close(code=POLICY_VIOLATION)
         return
+    restaurant_id, usuario_id = dados
 
-    await manager.connect(websocket, restaurant_id)
+    await manager.connect(websocket, restaurant_id, usuario_id)
     try:
         await _manter_aberta(websocket)
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
         manager.disconnect(websocket, restaurant_id)
@@ -98,7 +103,7 @@ async def websocket_cliente(websocket: WebSocket, token: str = Query(...)):
     await manager.connect_client(websocket, client_id)
     try:
         await _manter_aberta(websocket)
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):
         pass
     finally:
         manager.disconnect_client(websocket, client_id)

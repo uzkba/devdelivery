@@ -1,8 +1,8 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -11,9 +11,19 @@ from app.core.seguranca import (
     create_access_token,
     verify_password,
 )
-from app.model.models import AdminUser
-from app.schemas.autenticacao_schemas import AuthenticatedUser, LoginRequest, TokenResponse
-from app.api.depedencias import get_current_user
+from app.core.websockets import manager
+from app.model.models import AdminUser, Restaurant
+from app.schemas.autenticacao_schemas import (
+    AuthenticatedUser,
+    LoginRequest,
+    PerfilUpdateIn,
+    TokenResponse,
+    TrocarSenhaIn,
+)
+from app.schemas.equipe_schemas import AceitarConviteIn, ConviteConsultaOut
+from app.api.depedencias import get_current_user, montar_usuario_autenticado
+from app.services import convite_service
+from app.services import conta_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -45,14 +55,71 @@ def login_admin_oauth(
 
     return gerar_token_admin(user)
 
+
+@router.get("/convite/{token}", response_model=ConviteConsultaOut)
+def consultar_convite(token: str, db: Session = Depends(get_db)) -> ConviteConsultaOut:
+    convite = convite_service.obter_convite_valido(db, token)
+    restaurante = db.get(Restaurant, convite.restaurant_id)
+    return ConviteConsultaOut(
+        name=convite.name,
+        login=convite.login,
+        role=convite.role,
+        restaurant_name=restaurante.trade_name,
+        expires_at=convite.expires_at,
+    )
+
+
+@router.post(
+    "/convite/{token}/aceitar",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def aceitar_convite(
+    token: str,
+    payload: AceitarConviteIn,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    usuario = convite_service.aceitar_convite(db, token, payload.password)
+    return gerar_token_admin(usuario)
+
+
 @router.get("/me", response_model=AuthenticatedUser)
 def me(current_user: AuthenticatedUser = Depends(get_current_user)) -> AuthenticatedUser:
     return current_user
 
 
+@router.patch("/me", response_model=AuthenticatedUser)
+def atualizar_me(
+    payload: PerfilUpdateIn,
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> AuthenticatedUser:
+    mudancas = {
+        campo: valor
+        for campo, valor in payload.model_dump(exclude_unset=True).items()
+        if campo == "contact" or valor is not None
+    }
+    usuario = conta_service.atualizar_perfil(db, current_user.id, mudancas)
+    return montar_usuario_autenticado(usuario)
+
+
+@router.post("/me/senha", response_model=TokenResponse)
+def trocar_senha(
+    payload: TrocarSenhaIn,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> TokenResponse:
+    usuario = conta_service.trocar_senha(
+        db, current_user.id, payload.current_password, payload.new_password
+    )
+    background_tasks.add_task(manager.desconectar_usuario, usuario.id)
+    return gerar_token_admin(usuario)
+
+
 def autenticar_admin(login: str, password: str, db: Session) -> AdminUser:
     user = db.scalar(
-        select(AdminUser).where(AdminUser.login == login)
+        select(AdminUser).where(func.lower(AdminUser.login) == login.strip().lower())
     )
 
     credenciais_invalidas = HTTPException(
@@ -84,6 +151,7 @@ def gerar_token_admin(user: AdminUser) -> TokenResponse:
             "role": user.role,
             "restaurant_id": str(user.restaurant_id),
             "type": "admin",
+            "tv": user.token_version,
         },
         expires_delta=expires,
     )

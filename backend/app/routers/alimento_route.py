@@ -2,11 +2,12 @@ import uuid
 from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
-from app.api.depedencias import AuthenticatedUser, require_role
+from app.api.depedencias import AuthenticatedUser, require_permission
 from app.core.database import get_db
 from app.model.models import Food
 from app.schemas.alimento_schemas import AlimentoCreate, AlimentoUpdate, AlimentoOut
 from app.services import alimento_service, disponibilidade_service as disponibilidade
+from app.core.permissoes import Permissao
 
 router = APIRouter(prefix="/alimentos", tags=["Alimentos"])
 
@@ -15,7 +16,7 @@ router = APIRouter(prefix="/alimentos", tags=["Alimentos"])
 def criar_alimento(
     payload: AlimentoCreate,
     db: Session = Depends(get_db),
-    current_user: AuthenticatedUser = Depends(require_role("admin")),
+    current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
 ):
     alimento = alimento_service.criar_alimento(db, payload, current_user.restaurant_id)
     return disponibilidade.anotar_um(db, alimento)
@@ -29,7 +30,7 @@ def listar_alimentos(
     grupo: Optional[Literal["prato", "bebida"]] = None,
     incluir_inativos: bool = False,
     db: Session = Depends(get_db),
-    current_user: AuthenticatedUser = Depends(require_role("admin")),
+    current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
 ):
     alimentos = alimento_service.listar_alimentos(
         db,
@@ -47,7 +48,7 @@ def listar_alimentos(
 def detalhar_alimento(
     alimento_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: AuthenticatedUser = Depends(require_role("admin")),
+    current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
 ):
     alimento = alimento_service.get_alimento_por_id(db, alimento_id, current_user.restaurant_id)
     return disponibilidade.anotar_um(db, alimento)
@@ -58,7 +59,7 @@ def atualizar_alimento(
     alimento_id: uuid.UUID,
     payload: AlimentoUpdate,
     db: Session = Depends(get_db),
-    current_user: AuthenticatedUser = Depends(require_role("admin")),
+    current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
 ):
     alimento = alimento_service.atualizar_alimento(db, alimento_id, payload, current_user.restaurant_id)
     return disponibilidade.anotar_um(db, alimento)
@@ -68,6 +69,6 @@ def atualizar_alimento(
 def desativar_alimento(
     alimento_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: AuthenticatedUser = Depends(require_role("admin")),
+    current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
 ):
     alimento_service.desativar_alimento(db, alimento_id, current_user.restaurant_id)

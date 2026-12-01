@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.api.depedencias import require_role
+from app.api.depedencias import require_permission
 from app.core.database import get_db
+from app.core.permissoes import Permissao
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.restaurante_admin_schemas import (
     HorariosIn,
@@ -16,7 +17,7 @@ from app.services import restaurante_admin_service as service
 
 router = APIRouter(prefix="/admin/restaurante", tags=["Admin - Restaurante"])
 
-require_admin = require_role("admin")
+require_admin = require_permission(Permissao.RESTAURANTE_GERENCIAR)
 
 
 @router.get("", response_model=RestauranteAdminOut)

@@ -3,15 +3,16 @@ import uuid
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
-from app.api.depedencias import require_role
+from app.api.depedencias import require_permission
 from app.core.database import get_db
+from app.core.permissoes import Permissao
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.bairro_entrega_schemas import BairroIn, BairroOut
 from app.services import bairro_entrega_service as service
 
 router = APIRouter(prefix="/admin/restaurante/entrega/bairros", tags=["Admin - Entrega"])
 
-require_admin = require_role("admin")
+require_admin = require_permission(Permissao.RESTAURANTE_GERENCIAR)
 
 
 @router.get("", response_model=list[BairroOut])
