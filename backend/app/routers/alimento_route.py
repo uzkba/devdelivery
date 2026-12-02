@@ -1,13 +1,14 @@
 import uuid
 from typing import List, Literal, Optional
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, UploadFile, status
 from sqlalchemy.orm import Session
 from app.api.depedencias import AuthenticatedUser, require_permission
 from app.core.database import get_db
+from app.core.armazenamento import get_armazenamento
+from app.core.permissoes import Permissao
 from app.model.models import Food
 from app.schemas.alimento_schemas import AlimentoCreate, AlimentoUpdate, AlimentoOut
-from app.services import alimento_service, disponibilidade_service as disponibilidade
-from app.core.permissoes import Permissao
+from app.services import alimento_service, disponibilidade_service as disponibilidade, imagem_service
 
 router = APIRouter(prefix="/alimentos", tags=["Alimentos"])
 
@@ -72,3 +73,28 @@ def desativar_alimento(
     current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
 ):
     alimento_service.desativar_alimento(db, alimento_id, current_user.restaurant_id)
+
+
+@router.post("/{alimento_id}/imagem", response_model=AlimentoOut)
+def enviar_imagem_alimento(
+    alimento_id: uuid.UUID,
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
+    armazenamento=Depends(get_armazenamento),
+):
+    alimento = alimento_service.get_alimento_por_id(db, alimento_id, current_user.restaurant_id)
+    imagem_service.salvar_imagem(db, alimento, "alimentos", arquivo, armazenamento)
+    return disponibilidade.anotar_um(db, alimento)
+
+
+@router.delete("/{alimento_id}/imagem", response_model=AlimentoOut)
+def remover_imagem_alimento(
+    alimento_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
+    armazenamento=Depends(get_armazenamento),
+):
+    alimento = alimento_service.get_alimento_por_id(db, alimento_id, current_user.restaurant_id)
+    imagem_service.remover_imagem(db, alimento, armazenamento)
+    return disponibilidade.anotar_um(db, alimento)

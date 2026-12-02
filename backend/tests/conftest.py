@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
+from app.core.armazenamento import ErroArmazenamento, get_armazenamento
+
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
 load_dotenv(BACKEND_ROOT / ".env.test")
@@ -686,3 +688,44 @@ def utc_ha_minutos():
         return datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=minutos)
 
     return _momento
+
+
+# ---------------------------------------------------------------------------
+# Storage de imagens (falso, sem rede)
+# ---------------------------------------------------------------------------
+URL_BASE_IMAGENS = "https://img.teste"
+
+
+class ArmazenamentoFalso:
+    def __init__(self):
+        self.objetos: dict[str, tuple[bytes, str]] = {}
+        self.removidos: list[str] = []
+        self.falhar_envio = False
+        self.falhar_remocao = False
+
+    def url_de(self, chave):
+        return f"{URL_BASE_IMAGENS}/{chave}"
+
+    def chave_da_url(self, url):
+        prefixo = URL_BASE_IMAGENS + "/"
+        return url[len(prefixo):] if url and url.startswith(prefixo) else None
+
+    def enviar(self, chave, conteudo, content_type):
+        if self.falhar_envio:
+            raise ErroArmazenamento("falha")
+        self.objetos[chave] = (conteudo, content_type)
+        return self.url_de(chave)
+
+    def remover(self, chave):
+        if self.falhar_remocao:
+            raise ErroArmazenamento("falha")
+        self.removidos.append(chave)
+        self.objetos.pop(chave, None)
+
+
+@pytest.fixture()
+def storage_falso():
+    falso = ArmazenamentoFalso()
+    app.dependency_overrides[get_armazenamento] = lambda: falso
+    yield falso
+    app.dependency_overrides.pop(get_armazenamento, None)
