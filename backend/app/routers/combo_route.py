@@ -1,16 +1,17 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.api.depedencias import require_permission
 from app.core.permissoes import Permissao
+from app.core.armazenamento import get_armazenamento, get_armazenamento_opcional
+from app.api.depedencias import require_permission
 from app.model.models import Combo
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.combo_schemas import ComboIn, ComboListOut, ComboOut
 from app.schemas.marmita_schemas import AtivoIn
-from app.services import combo_service as service, disponibilidade_service as disponibilidade
+from app.services import combo_service as service, disponibilidade_service as disponibilidade, imagem_service
 
 router = APIRouter(prefix="/admin/combos", tags=["Admin - Combos"])
 
@@ -85,6 +86,34 @@ def excluir_combo(
     combo_id: uuid.UUID,
     db: Session = Depends(get_db),
     admin: AuthenticatedUser = Depends(require_admin),
+    armazenamento=Depends(get_armazenamento_opcional),
 ):
+    imagem_url = service.get_combo(db, admin.restaurant_id, combo_id).image_url
     service.delete_combo(db, admin.restaurant_id, combo_id)
+    imagem_service.apagar_arquivo_do_item(armazenamento, imagem_url)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{combo_id}/imagem", response_model=ComboOut)
+def enviar_imagem_combo(
+    combo_id: uuid.UUID,
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    admin: AuthenticatedUser = Depends(require_admin),
+    armazenamento=Depends(get_armazenamento),
+):
+    combo = service.get_combo(db, admin.restaurant_id, combo_id)
+    imagem_service.salvar_imagem(db, combo, "combos", arquivo, armazenamento)
+    return disponibilidade.anotar_um(db, combo)
+
+
+@router.delete("/{combo_id}/imagem", response_model=ComboOut)
+def remover_imagem_combo(
+    combo_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    admin: AuthenticatedUser = Depends(require_admin),
+    armazenamento=Depends(get_armazenamento),
+):
+    combo = service.get_combo(db, admin.restaurant_id, combo_id)
+    imagem_service.remover_imagem(db, combo, armazenamento)
+    return disponibilidade.anotar_um(db, combo)

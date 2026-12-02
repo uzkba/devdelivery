@@ -1,8 +1,10 @@
 import uuid
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 from app.model.models import MealBox, MealBoxKind
 from app.core.database import get_db
+from app.core.permissoes import Permissao
+from app.core.armazenamento import get_armazenamento, get_armazenamento_opcional
 from app.api.depedencias import require_permission
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.marmita_schemas import (
@@ -11,8 +13,8 @@ from app.schemas.marmita_schemas import (
     MarmitaListOut,
     MarmitaOut,
 )
-from app.services import marmita_service as service, disponibilidade_service as disponibilidade
-from app.core.permissoes import Permissao
+from app.services import marmita_service as service, disponibilidade_service as disponibilidade, imagem_service
+
 
 router = APIRouter(prefix="/admin/marmitas", tags=["Admin - Marmitas"])
 
@@ -89,6 +91,34 @@ def excluir_marmita(
     marmita_id: uuid.UUID,
     db: Session = Depends(get_db),
     admin: AuthenticatedUser = Depends(require_admin),
+    armazenamento=Depends(get_armazenamento_opcional),
 ):
+    imagem_url = service.get_meal_box(db, admin.restaurant_id, marmita_id).image_url
     service.delete_meal_box(db, admin.restaurant_id, marmita_id)
+    imagem_service.apagar_arquivo_do_item(armazenamento, imagem_url)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{marmita_id}/imagem", response_model=MarmitaOut)
+def enviar_imagem_marmita(
+    marmita_id: uuid.UUID,
+    arquivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    admin: AuthenticatedUser = Depends(require_admin),
+    armazenamento=Depends(get_armazenamento),
+):
+    marmita = service.get_meal_box(db, admin.restaurant_id, marmita_id)
+    imagem_service.salvar_imagem(db, marmita, "marmitas", arquivo, armazenamento)
+    return disponibilidade.anotar_um(db, marmita)
+
+
+@router.delete("/{marmita_id}/imagem", response_model=MarmitaOut)
+def remover_imagem_marmita(
+    marmita_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    admin: AuthenticatedUser = Depends(require_admin),
+    armazenamento=Depends(get_armazenamento),
+):
+    marmita = service.get_meal_box(db, admin.restaurant_id, marmita_id)
+    imagem_service.remover_imagem(db, marmita, armazenamento)
+    return disponibilidade.anotar_um(db, marmita)
