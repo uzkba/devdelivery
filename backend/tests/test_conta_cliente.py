@@ -2,7 +2,9 @@ import asyncio
 import uuid
 from types import SimpleNamespace
 
+from app.core.seguranca import hash_password
 from app.core.websockets import ConnectionManager, manager
+from app.model.models import Client
 
 
 def _headers(token_para_cliente, cliente) -> dict:
@@ -238,4 +240,24 @@ def test_cadastro_nao_duplica_telefone_com_espacos(client, cliente):
 
 def test_cadastro_com_nome_em_branco(client):
     corpo = {"name": "   ", "phone": "11955551111", "password": "senha1234"}
+    assert client.post("/clientes/registrar", json=corpo).status_code == 422
+
+
+def test_senha_longa_antiga_ainda_permite_trocar_a_senha(client, db, token_para_cliente):
+    longa = "a" * 80
+    antigo = Client(name="Cliente Antigo", phone="11900001111", hashed_password=hash_password(longa))
+    db.add(antigo)
+    db.flush()
+    db.refresh(antigo)
+
+    r = client.post(
+        "/clientes/me/senha",
+        json={"current_password": longa, "new_password": "outrasenha9"},
+        headers={"Authorization": f"Bearer {token_para_cliente(antigo)}"},
+    )
+    assert r.status_code == 200
+
+
+def test_registro_recusa_senha_acima_de_72_bytes(client):
+    corpo = {"name": "Bia", "phone": "11955552222", "password": "a" * 73}
     assert client.post("/clientes/registrar", json=corpo).status_code == 422

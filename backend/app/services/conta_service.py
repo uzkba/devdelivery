@@ -3,7 +3,7 @@ import uuid
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.core.credenciais import SENHA_MAX_BYTES, motivo_senha_invalida
+from app.core.credenciais import motivo_senha_invalida
 from app.core.seguranca import hash_password, verify_password
 from app.model.models import AdminUser
 
@@ -40,9 +40,7 @@ def trocar_senha(
 ) -> AdminUser:
     usuario = _buscar(db, usuario_id)
 
-    if len(senha_atual.encode("utf-8")) > SENHA_MAX_BYTES or not verify_password(
-        senha_atual, usuario.password_hash
-    ):
+    if not verify_password(senha_atual, usuario.password_hash):
         raise _erro(400, "Senha atual incorreta.")
 
     motivo = motivo_senha_invalida(nova_senha)
@@ -52,7 +50,7 @@ def trocar_senha(
         raise _erro(422, "A nova senha deve ser diferente da atual.")
 
     usuario.password_hash = hash_password(nova_senha)
-    usuario.token_version += 1  # derruba as sessões dos outros aparelhos
+    usuario.token_version += 1
     db.commit()
     db.refresh(usuario)
     return usuario
