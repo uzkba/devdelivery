@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -131,6 +131,36 @@ def concluir(db: Session, token: str, nova_senha: str) -> AdminUser:
     usuario.password_hash = hash_password(nova_senha)
     usuario.token_version += 1
     redefinicao.used_at = _agora()
+    db.commit()
+    db.refresh(usuario)
+    return usuario
+
+
+class RedefinicaoOperadorError(Exception):
+    """Erro de regra do script de operador (não é HTTP)."""
+
+
+def redefinir_senha_do_operador(db: Session, login: str, nova_senha: str) -> AdminUser:
+    login = login.strip()
+    usuario = db.scalar(
+        select(AdminUser)
+        .where(func.lower(AdminUser.login) == login.lower())
+        .with_for_update()
+    )
+    if usuario is None:
+        raise RedefinicaoOperadorError(f"Nenhuma pessoa encontrada com o login '{login}'.")
+    if not usuario.is_active:
+        raise RedefinicaoOperadorError(
+            f"A conta '{usuario.login}' está desativada. Reative o acesso antes de redefinir a senha."
+        )
+
+    motivo = motivo_senha_invalida(nova_senha)
+    if motivo is not None:
+        raise RedefinicaoOperadorError(motivo)
+
+    usuario.password_hash = hash_password(nova_senha)
+    usuario.token_version += 1
+    revogar_pendentes(db, usuario.id)
     db.commit()
     db.refresh(usuario)
     return usuario
