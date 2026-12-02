@@ -1,9 +1,10 @@
 import pytest
+from app.model.models import ComboMealBoxItem
 
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 HTML = b"<html><script>alert(1)</script></html>"
-GRANDE = JPEG + b"\x00" * (5 * 1024 * 1024)  # passa de 5 MB
+GRANDE = JPEG + b"\x00" * (5 * 1024 * 1024)
 
 BASE_URL = "https://img.teste"
 
@@ -175,3 +176,49 @@ def test_remover_sem_imagem_e_idempotente(client, admin_headers, storage_falso, 
     assert resp.status_code == 200
     assert resp.json()["imagem_url"] is None
     assert storage_falso.removidos == []
+
+
+# ------------------------------ exclusão de item ------------------------------
+def test_excluir_marmita_apaga_o_arquivo_do_bucket(client, admin_headers, storage_falso, marmita_pronta):
+    url = f"/admin/marmitas/{marmita_pronta.id}"
+    imagem_url = _enviar(client, f"{url}/imagem", admin_headers).json()["imagem_url"]
+    chave = storage_falso.chave_da_url(imagem_url)
+
+    resp = client.delete(url, headers=admin_headers)
+
+    assert resp.status_code == 204
+    assert chave not in storage_falso.objetos
+
+
+def test_excluir_combo_apaga_o_arquivo_do_bucket(client, admin_headers, storage_falso, combo_teste):
+    url = f"/admin/combos/{combo_teste.id}"
+    imagem_url = _enviar(client, f"{url}/imagem", admin_headers).json()["imagem_url"]
+    chave = storage_falso.chave_da_url(imagem_url)
+
+    resp = client.delete(url, headers=admin_headers)
+
+    assert resp.status_code == 204
+    assert chave not in storage_falso.objetos
+
+
+def test_exclusao_recusada_mantem_a_imagem(db, client, admin_headers, storage_falso, marmita_pronta, combo_teste):
+    url = f"/admin/marmitas/{marmita_pronta.id}"
+    imagem_url = _enviar(client, f"{url}/imagem", admin_headers).json()["imagem_url"]
+    chave = storage_falso.chave_da_url(imagem_url)
+    db.add(ComboMealBoxItem(combo_id=combo_teste.id, meal_box_id=marmita_pronta.id, quantity=1, position=0))
+    db.flush()
+
+    resp = client.delete(url, headers=admin_headers)
+
+    assert resp.status_code == 409
+    assert chave in storage_falso.objetos
+    assert client.get(url, headers=admin_headers).json()["imagem_url"] == imagem_url
+
+
+def test_excluir_nao_exige_configuracao_do_r2(client, admin_headers, monkeypatch, marmita_pronta):
+    for variavel in VARIAVEIS_R2:
+        monkeypatch.delenv(variavel, raising=False)
+
+    resp = client.delete(f"/admin/marmitas/{marmita_pronta.id}", headers=admin_headers)
+
+    assert resp.status_code == 204

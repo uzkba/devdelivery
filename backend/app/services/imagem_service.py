@@ -53,6 +53,10 @@ def _apagar_pela_url(armazenamento, url: str | None) -> None:
 
 
 def apagar_arquivo_do_item(armazenamento, url: str | None) -> None:
+    if armazenamento is None:
+        if url:
+            log.warning("Armazenamento sem configuração: arquivo %s ficou órfão no bucket.", url)
+        return
     _apagar_pela_url(armazenamento, url)
 
 

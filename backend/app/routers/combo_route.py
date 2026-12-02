@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.permissoes import Permissao
-from app.core.armazenamento import get_armazenamento
+from app.core.armazenamento import get_armazenamento, get_armazenamento_opcional
 from app.api.depedencias import require_permission
 from app.model.models import Combo
 from app.schemas.autenticacao_schemas import AuthenticatedUser
@@ -86,8 +86,11 @@ def excluir_combo(
     combo_id: uuid.UUID,
     db: Session = Depends(get_db),
     admin: AuthenticatedUser = Depends(require_admin),
+    armazenamento=Depends(get_armazenamento_opcional),
 ):
+    imagem_url = service.get_combo(db, admin.restaurant_id, combo_id).image_url
     service.delete_combo(db, admin.restaurant_id, combo_id)
+    imagem_service.apagar_arquivo_do_item(armazenamento, imagem_url)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

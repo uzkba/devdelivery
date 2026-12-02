@@ -90,10 +90,22 @@ def _criar(account_id, access_key_id, secret_access_key, bucket, public_url) -> 
     )
 
 
-def get_armazenamento() -> ArmazenamentoR2:
+def _montar_armazenamento() -> tuple["ArmazenamentoR2 | None", list[str]]:
     valores = {campo: os.getenv(var) for campo, var in _VARIAVEIS.items()}
     faltando = [_VARIAVEIS[campo] for campo, valor in valores.items() if not valor]
     if faltando:
+        return None, faltando
+    return _criar(**valores), []
+
+
+def get_armazenamento() -> ArmazenamentoR2:
+    armazenamento, faltando = _montar_armazenamento()
+    if armazenamento is None:
         log.error("Armazenamento de imagens sem configuração: %s", ", ".join(faltando))
         raise HTTPException(status_code=503, detail="Armazenamento de imagens não configurado.")
-    return _criar(**valores)
+    return armazenamento
+
+
+def get_armazenamento_opcional() -> "ArmazenamentoR2 | None":
+    armazenamento, _ = _montar_armazenamento()
+    return armazenamento

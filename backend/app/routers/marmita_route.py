@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.model.models import MealBox, MealBoxKind
 from app.core.database import get_db
 from app.core.permissoes import Permissao
-from app.core.armazenamento import get_armazenamento
+from app.core.armazenamento import get_armazenamento, get_armazenamento_opcional
 from app.api.depedencias import require_permission
 from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.marmita_schemas import (
@@ -91,8 +91,11 @@ def excluir_marmita(
     marmita_id: uuid.UUID,
     db: Session = Depends(get_db),
     admin: AuthenticatedUser = Depends(require_admin),
+    armazenamento=Depends(get_armazenamento_opcional),
 ):
+    imagem_url = service.get_meal_box(db, admin.restaurant_id, marmita_id).image_url
     service.delete_meal_box(db, admin.restaurant_id, marmita_id)
+    imagem_service.apagar_arquivo_do_item(armazenamento, imagem_url)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

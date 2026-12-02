@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-from app.core.armazenamento import ErroArmazenamento, get_armazenamento
+from app.core.armazenamento import ErroArmazenamento, get_armazenamento, get_armazenamento_opcional
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
@@ -727,5 +727,7 @@ class ArmazenamentoFalso:
 def storage_falso():
     falso = ArmazenamentoFalso()
     app.dependency_overrides[get_armazenamento] = lambda: falso
+    app.dependency_overrides[get_armazenamento_opcional] = lambda: falso
     yield falso
     app.dependency_overrides.pop(get_armazenamento, None)
+    app.dependency_overrides.pop(get_armazenamento_opcional, None)
