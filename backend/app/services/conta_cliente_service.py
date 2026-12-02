@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.credenciais import SENHA_MAX_BYTES, motivo_senha_invalida
+from app.core.credenciais import motivo_senha_invalida
 from app.core.seguranca import hash_password, verify_password
 from app.model.models import Client
 from app.services.cliente_service import TELEFONE_EM_USO, normalizar_telefone
@@ -22,8 +22,6 @@ def buscar(db: Session, client_id: uuid.UUID) -> Client:
 
 
 def _senha_confere(cliente: Client, senha: str) -> bool:
-    if len(senha.encode("utf-8")) > SENHA_MAX_BYTES:
-        return False
     return verify_password(senha, cliente.hashed_password)
 
 
