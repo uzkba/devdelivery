@@ -45,13 +45,21 @@ def _convite_criado_out(convite: UserInvite, token: str) -> ConviteCriadoOut:
     )
 
 
+def _membro_out(membro, entregas_em_rota: int) -> MembroOut:
+    return MembroOut.model_validate(membro).model_copy(
+        update={"entregas_em_rota": entregas_em_rota}
+    )
+
+
 # --- pessoas ---------------------------------------------------------------
 @router.get("", response_model=list[MembroOut])
 def listar_membros(
     db: Session = Depends(get_db),
     admin=Depends(gestor),
 ):
-    return equipe_service.listar_membros(db, admin.restaurant_id)
+    membros = equipe_service.listar_membros(db, admin.restaurant_id)
+    em_rota = equipe_service.contar_entregas_em_rota(db, admin.restaurant_id)
+    return [_membro_out(m, em_rota.get(m.id, 0)) for m in membros]
 
 
 @router.get("/papeis", response_model=list[PapelOut])
@@ -85,7 +93,8 @@ def atualizar_membro(
     )
     if sessoes_revogadas:
         background_tasks.add_task(manager.desconectar_usuario, membro.id)
-    return membro
+    em_rota = equipe_service.contar_entregas_em_rota(db, admin.restaurant_id, [membro.id])
+    return _membro_out(membro, em_rota.get(membro.id, 0))
 
 
 @router.post(
