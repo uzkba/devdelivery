@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, select
@@ -7,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.seguranca import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
     create_access_token,
+    expiracao_access_token,
     verify_password,
 )
 from app.core.websockets import manager
@@ -174,7 +172,7 @@ def autenticar_admin(login: str, password: str, db: Session) -> AdminUser:
 
 
 def gerar_token_admin(user: AdminUser) -> TokenResponse:
-    expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    expires = expiracao_access_token("admin")
 
     token = create_access_token(
         data={
