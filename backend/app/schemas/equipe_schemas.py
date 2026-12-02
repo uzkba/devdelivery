@@ -53,6 +53,7 @@ class MembroOut(BaseModel):
     role: str
     is_active: bool
     created_at: datetime | None
+    entregas_em_rota: int = 0
 
     model_config = ConfigDict(from_attributes=True)
 

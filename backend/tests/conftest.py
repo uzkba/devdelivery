@@ -13,18 +13,17 @@ from sqlalchemy.orm import sessionmaker
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
-# Carrega variáveis de ambiente
 load_dotenv(BACKEND_ROOT / ".env.test")
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-# Importações da aplicação
 from main import app
 from app.core.database import get_db
 from app.core.seguranca import hash_password
 from app.routers.autenticacao_route import create_access_token, gerar_token_admin
+from app.routers.cliente_route import gerar_token_cliente
 from app.services import pedido_fluxo
 from app.model.models import (
     AdminUser,
@@ -100,7 +99,7 @@ def client(db):
 @pytest.fixture()
 def token_para_cliente(db):
     def _token_para_cliente(cliente) -> str:
-        return create_access_token(data={"sub": str(cliente.id), "type": "client"})
+        return gerar_token_cliente(cliente).access_token
     return _token_para_cliente
 
 

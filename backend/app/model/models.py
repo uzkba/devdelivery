@@ -214,6 +214,34 @@ class UserInvite(Base):
     )
 
 
+class PasswordReset(Base):
+    __tablename__ = "redefinicao_senha"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        "usuario_id", ForeignKey("usuario_admin.id"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column("token_hash", String(64), unique=True, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column("expira_em", DateTime(timezone=True), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column("usado_em", DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column("revogado_em", DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        "criado_por", ForeignKey("usuario_admin.id"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        "criado_em", DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_redefinicao_senha_pendente",
+            "usuario_id",
+            unique=True,
+            postgresql_where=text("usado_em IS NULL AND revogado_em IS NULL"),
+        ),
+    )
+
+
 # ===========================================================================
 # 4. CATALOGO
 # ===========================================================================

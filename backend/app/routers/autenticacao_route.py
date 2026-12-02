@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func, select
@@ -7,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.seguranca import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
     create_access_token,
+    expiracao_access_token,
     verify_password,
 )
 from app.core.websockets import manager
@@ -20,10 +18,14 @@ from app.schemas.autenticacao_schemas import (
     TokenResponse,
     TrocarSenhaIn,
 )
+from app.schemas.redefinicao_schemas import (
+    RedefinicaoConcluidaOut,
+    RedefinicaoConsultaOut,
+    RedefinirSenhaIn,
+)
 from app.schemas.equipe_schemas import AceitarConviteIn, ConviteConsultaOut
 from app.api.depedencias import get_current_user, montar_usuario_autenticado
-from app.services import convite_service
-from app.services import conta_service
+from app.services import convite_service, conta_service, redefinicao_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -81,6 +83,35 @@ def aceitar_convite(
 ) -> TokenResponse:
     usuario = convite_service.aceitar_convite(db, token, payload.password)
     return gerar_token_admin(usuario)
+
+
+@router.get("/redefinir-senha/{token}", response_model=RedefinicaoConsultaOut)
+def consultar_redefinicao(
+    token: str, db: Session = Depends(get_db)
+) -> RedefinicaoConsultaOut:
+    redefinicao, usuario = redefinicao_service.consultar(db, token)
+    restaurante = db.get(Restaurant, usuario.restaurant_id)
+    return RedefinicaoConsultaOut(
+        name=usuario.name,
+        login=usuario.login,
+        restaurant_name=restaurante.trade_name,
+        expires_at=redefinicao.expires_at,
+    )
+
+
+@router.post("/redefinir-senha/{token}", response_model=RedefinicaoConcluidaOut)
+def concluir_redefinicao(
+    token: str,
+    payload: RedefinirSenhaIn,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> RedefinicaoConcluidaOut:
+    usuario = redefinicao_service.concluir(db, token, payload.password)
+    background_tasks.add_task(manager.desconectar_usuario, usuario.id)
+    return RedefinicaoConcluidaOut(
+        message="Senha redefinida. Entre com a nova senha.",
+        login=usuario.login,
+    )
 
 
 @router.get("/me", response_model=AuthenticatedUser)
@@ -141,7 +172,7 @@ def autenticar_admin(login: str, password: str, db: Session) -> AdminUser:
 
 
 def gerar_token_admin(user: AdminUser) -> TokenResponse:
-    expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    expires = expiracao_access_token("admin")
 
     token = create_access_token(
         data={

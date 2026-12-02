@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.credenciais import motivo_senha_invalida
 from app.core.seguranca import hash_password, verify_password
 from app.model.models import AdminUser
+from app.services import redefinicao_service
 
 
 def _erro(codigo: int, detalhe: str) -> HTTPException:
@@ -51,6 +52,7 @@ def trocar_senha(
 
     usuario.password_hash = hash_password(nova_senha)
     usuario.token_version += 1
+    redefinicao_service.revogar_pendentes(db, usuario.id)
     db.commit()
     db.refresh(usuario)
     return usuario

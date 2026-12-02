@@ -1,10 +1,12 @@
 import uuid
 
 from fastapi import HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.model.models import AdminUser
+from app.model.models import AdminUser, Order, OrderStatus
 
+STATUS_EM_ROTA = "SAIU_PARA_ENTREGA"
 ORDEM_DO_PAPEL = {"admin": 0, "atendente": 1, "caixa": 2, "entregador": 3}
 
 
@@ -18,6 +20,26 @@ def listar_membros(db: Session, restaurant_id: uuid.UUID) -> list[AdminUser]:
         membros,
         key=lambda m: (not m.is_active, ORDEM_DO_PAPEL.get(m.role, 9), m.name.lower()),
     )
+
+
+def contar_entregas_em_rota(
+    db: Session,
+    restaurant_id: uuid.UUID,
+    membro_ids: list[uuid.UUID] | None = None,
+) -> dict[uuid.UUID, int]:
+    consulta = (
+        select(Order.driver_id, func.count(Order.id))
+        .join(OrderStatus, OrderStatus.id == Order.status_id)
+        .where(
+            Order.restaurant_id == restaurant_id,
+            Order.driver_id.is_not(None),
+            OrderStatus.code == STATUS_EM_ROTA,
+        )
+        .group_by(Order.driver_id)
+    )
+    if membro_ids is not None:
+        consulta = consulta.where(Order.driver_id.in_(membro_ids))
+    return {driver_id: total for driver_id, total in db.execute(consulta).all()}
 
 
 def _buscar(db: Session, restaurant_id: uuid.UUID, membro_id: uuid.UUID) -> AdminUser:

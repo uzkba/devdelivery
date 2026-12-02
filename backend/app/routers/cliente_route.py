@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,7 +13,7 @@ from app.core.seguranca import (
     hash_password,
     verify_password,
     create_access_token as create_access_token_cliente,
-    ACCESS_TOKEN_EXPIRE_MINUTES,
+    expiracao_access_token,
 )
 from app.core.websockets import manager
 from app.core.credenciais import motivo_senha_invalida
@@ -36,7 +34,7 @@ router = APIRouter(prefix="/clientes", tags=["Clientes"])
 
 
 def gerar_token_cliente(cliente: Client) -> TokenResponse:
-    expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    expires = expiracao_access_token("client")
     token = create_access_token_cliente(
         data={"sub": str(cliente.id), "type": "client", "tv": cliente.token_version},
         expires_delta=expires,
