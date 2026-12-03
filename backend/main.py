@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.config import CORS_ORIGINS
 from app.routers import (
     alimento_route,
     autenticacao_route,
@@ -9,7 +10,6 @@ from app.routers import (
     endereco_route,
     marmita_route,
     pedido_route,
-    teste,
     relatorio_route,
     restaurante_publico_route,
     restaurante_admin_route,
@@ -26,14 +26,14 @@ from app.routers import (
 )
 
 app = FastAPI(
-    title="DevDelivery API",
-    description="API do sistema de delivery multi-restaurante",
+    title="NexusDelivery API",
+    description="API do NexusDelivery: delivery para restaurantes (cardápio, pedidos, caixa e equipe)",
     version="0.1.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -41,7 +41,6 @@ app.add_middleware(
 
 app.include_router(autenticacao_route.router)
 app.include_router(cliente_route.router)
-app.include_router(teste.router)
 app.include_router(endereco_route.me_router)
 app.include_router(endereco_route.router)
 app.include_router(categoria_alimento_route.router)
