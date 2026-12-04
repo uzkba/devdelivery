@@ -106,7 +106,7 @@ def atualizar_categoria(
     if "grupo" in atualizacoes:
         if categoria.type != "venda":
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Apenas categorias de venda possuem grupo.",
             )
         if atualizacoes["grupo"] != categoria.group:

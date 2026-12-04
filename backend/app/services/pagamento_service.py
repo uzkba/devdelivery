@@ -47,7 +47,7 @@ def salvar_aceitas(
     desconhecidas = [codigo for codigo in payload.aceitas if codigo not in ativas]
     if desconhecidas:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"Forma de pagamento inválida: {', '.join(desconhecidas)}.",
         )
 
@@ -81,7 +81,7 @@ def garantir_forma_aceita(db: Session, restaurant_id: uuid.UUID, forma: PaymentM
     )
     if not (forma.is_active and vinculada):
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             f"Este restaurante não aceita pagamento em {forma.name}.",
         )
 

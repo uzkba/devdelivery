@@ -43,7 +43,7 @@ def garantir_slug_valido_e_livre(
 ) -> str:
     motivo = motivo_slug_invalido(slug)
     if motivo is not None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, motivo)
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, motivo)
     if not slug_disponivel(db, slug, excluir_restaurante_id):
         raise HTTPException(status.HTTP_409_CONFLICT, "Este link já está em uso por outro restaurante.")
     return slug
