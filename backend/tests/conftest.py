@@ -1,5 +1,7 @@
 import os
 import pytest
+import re
+from urllib.parse import urlparse
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -731,3 +733,67 @@ def storage_falso():
     yield falso
     app.dependency_overrides.pop(get_armazenamento, None)
     app.dependency_overrides.pop(get_armazenamento_opcional, None)
+
+
+# ---------------------------------------------------------------------------
+# Relatório de rotas sem chamada bem-sucedida em nenhum teste (COBERTURA_ROTAS=1)
+# ---------------------------------------------------------------------------
+_CHAMADAS_OK: set[tuple[str, str]] = set()
+_gravando = True
+_request_original = TestClient.request
+
+
+def _request_registrando(self, method, url, *args, **kwargs):
+    resposta = _request_original(self, method, url, *args, **kwargs)
+    if _gravando and resposta.status_code < 400:
+        _CHAMADAS_OK.add((str(method).upper(), urlparse(str(url)).path))
+    return resposta
+
+
+TestClient.request = _request_registrando
+
+
+@pytest.fixture(autouse=True)
+def _controlar_gravacao(request):
+    global _gravando
+    _gravando = "test_auditoria_rotas" not in request.node.nodeid
+    yield
+    _gravando = True
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if os.getenv("COBERTURA_ROTAS") != "1":
+        return
+
+    def normalizar(caminho):
+        return caminho.rstrip("/") or "/"
+
+    metodos = ("get", "post", "put", "patch", "delete")
+    rotas = [
+        (m.upper(), p)
+        for p, operacoes in app.openapi()["paths"].items()
+        for m in operacoes
+        if m in metodos
+    ]
+    modelos = [
+        (m, p, re.compile("^" + re.sub(r"\{\w+\}", "[^/]+", normalizar(p)) + "$"))
+        for m, p in rotas
+    ]
+
+    cobertas = set()
+    for metodo, caminho in _CHAMADAS_OK:
+        candidatos = [
+            (p.count("{"), m, p)
+            for m, p, rx in modelos
+            if m == metodo and rx.match(normalizar(caminho))
+        ]
+        if candidatos:
+            _, m, p = min(candidatos)
+            cobertas.add((m, p))
+
+    faltando = sorted(set(rotas) - cobertas, key=lambda r: (r[1], r[0]))
+    cabecalho = f"{len(faltando)} de {len(rotas)} rotas sem nenhuma chamada com sucesso nos testes"
+    corpo = "\n".join(f"{m:<7} {p}" for m, p in faltando)
+    Path(__file__).with_name("rotas_sem_teste_de_sucesso.txt").write_text(
+        cabecalho + "\n" + corpo + "\n", encoding="utf-8"
+    )
