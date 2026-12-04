@@ -33,6 +33,16 @@ def test_papel_desconhecido_nao_tem_nada():
         ("entregador", Permissao.ENTREGA_PROPRIA, True),
         ("atendente", Permissao.ENTREGA_PROPRIA, False),
         ("caixa", Permissao.ENTREGA_PROPRIA, False),
+        ("atendente", Permissao.CLIENTE_ATENDER, True),
+        ("caixa", Permissao.CLIENTE_ATENDER, False),
+        ("entregador", Permissao.CLIENTE_ATENDER, False),
+        ("atendente", Permissao.CLIENTE_GERENCIAR, False),
+        ("atendente", Permissao.CATALOGO_LER, True),
+        ("caixa", Permissao.CATALOGO_LER, True),
+        ("atendente", Permissao.CATALOGO_GERENCIAR, False),
+        ("caixa", Permissao.CATALOGO_GERENCIAR, False),
+        ("caixa", Permissao.PEDIDO_VER, True),
+        ("atendente", Permissao.RELATORIO_VER, False),
     ],
 )
 def test_matriz(papel, permissao, esperado):
@@ -62,3 +72,11 @@ def test_auth_me_devolve_as_permissoes_do_papel(client, atendente_user, token_pa
     permissoes = r.json()["permissions"]
     assert "pedido.operar" in permissoes
     assert "caixa.operar" not in permissoes
+
+
+def test_endereco_de_cliente_e_atendimento_do_atendente_nao_do_caixa(
+    client, cliente, endereco, atendente_user, caixa_user, token_para
+):
+    url = f"/clientes/{cliente.id}/enderecos/"
+    assert client.get(url, headers=_h(token_para, atendente_user)).status_code == 200
+    assert client.get(url, headers=_h(token_para, caixa_user)).status_code == 403

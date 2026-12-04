@@ -31,7 +31,7 @@ def listar_alimentos(
     grupo: Optional[Literal["prato", "bebida"]] = None,
     incluir_inativos: bool = False,
     db: Session = Depends(get_db),
-    current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
+    current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_LER)),
 ):
     alimentos = alimento_service.listar_alimentos(
         db,

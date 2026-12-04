@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.api.depedencias import get_current_user, get_db, require_permission
+from app.api.depedencias import get_db, require_permission
 from app.core.permissoes import Permissao
 from app.schemas.relatorio_schemas import (
     HorariosDePicoOut,
@@ -23,7 +23,7 @@ def relatorio_pedidos(
     data_fim: date = Query(...),
     cliente_id: UUID | None = Query(None),
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user),
+    current_user=Depends(require_permission(Permissao.RELATORIO_VER)),
 ):
     if data_fim < data_inicio:
         raise HTTPException(

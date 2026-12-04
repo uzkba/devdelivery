@@ -16,6 +16,7 @@ from app.services import combo_service as service, disponibilidade_service as di
 router = APIRouter(prefix="/admin/combos", tags=["Admin - Combos"])
 
 require_admin = require_permission(Permissao.CATALOGO_GERENCIAR)
+require_leitura = require_permission(Permissao.CATALOGO_LER)
 
 
 @router.post("", response_model=ComboOut, status_code=status.HTTP_201_CREATED)
@@ -35,11 +36,11 @@ def listar_combos(
     limite: int = Query(default=50, ge=1, le=100),
     deslocamento: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    admin: AuthenticatedUser = Depends(require_admin),
+    usuario: AuthenticatedUser = Depends(require_leitura),
 ):
     items, total = service.list_combos(
         db,
-        admin.restaurant_id,
+        usuario.restaurant_id,
         active=ativo,
         search=busca,
         limit=limite,
