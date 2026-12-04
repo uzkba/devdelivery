@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.core.config import CORS_ORIGINS
+from app.core.config import CORS_ORIGINS, DOCS_ATIVAS
 from app.routers import (
     alimento_route,
     autenticacao_route,
@@ -29,6 +29,9 @@ app = FastAPI(
     title="NexusDelivery API",
     description="API do NexusDelivery: delivery para restaurantes (cardápio, pedidos, caixa e equipe)",
     version="0.1.0",
+    docs_url="/docs" if DOCS_ATIVAS else None,
+    redoc_url="/redoc" if DOCS_ATIVAS else None,
+    openapi_url="/openapi.json" if DOCS_ATIVAS else None,
 )
 
 app.add_middleware(
