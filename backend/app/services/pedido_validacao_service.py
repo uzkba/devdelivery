@@ -39,7 +39,7 @@ class ComboValidado:
 
 
 def _erro(mensagem: str) -> HTTPException:
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, mensagem)
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, mensagem)
 
 
 # ---------------------------------------------------------------------------

@@ -109,5 +109,5 @@ def garantir_aceita_pedidos(db: Session, restaurante: Restaurant) -> None:
     estado = buscar_estado(db, restaurante)
     if not estado.aceita_pedidos:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, _MENSAGENS_BLOQUEIO[estado.motivo]
+            status.HTTP_422_UNPROCESSABLE_CONTENT, _MENSAGENS_BLOQUEIO[estado.motivo]
         )

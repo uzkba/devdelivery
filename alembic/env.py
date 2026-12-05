@@ -27,7 +27,7 @@ else:
     env_file = BACKEND_ROOT / ".env"
 
 # Carrega o arquivo de ambiente
-load_dotenv(env_file, override=True)
+load_dotenv(env_file, override=(environment == "test"))
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 

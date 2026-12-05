@@ -70,7 +70,7 @@ def _garantir_que_sobra_bairro_ativo(
     )
     if outros_ativos == 0:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Este é o último bairro ativo e a cobrança por bairro está ligada. "
             "Troque o modo de cobrança antes de desativá-lo ou apagá-lo.",
         )

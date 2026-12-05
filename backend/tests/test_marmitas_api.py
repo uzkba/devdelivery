@@ -61,11 +61,33 @@ def test_sem_token_da_401_em_todas_as_rotas(client, alimento_arroz):
 
 
 @pytest.mark.parametrize("usuario", ["atendente_user", "caixa_user", "entregador_user"])
-def test_perfil_nao_admin_da_403_em_todas_as_rotas(client, request, token_para, alimento_arroz, usuario):
+def test_perfil_nao_admin_da_403_nas_demais_rotas(client, request, token_para, alimento_arroz, usuario):
+    user = request.getfixturevalue(usuario)
+    headers = {"Authorization": f"Bearer {token_para(user)}"}
+    # a listagem (GET sem id) é leitura de catálogo e tem teste próprio abaixo
+    requisicoes = [
+        r for r in _requisicoes(alimento_arroz, uuid.uuid4())
+        if not (r[0] == "GET" and r[1] == URL)
+    ]
+
+    _verificar_todas(client, requisicoes, headers, (403,))
+
+
+@pytest.mark.parametrize("usuario", ["atendente_user", "caixa_user"])
+def test_atendente_e_caixa_listam_marmitas(client, request, token_para, usuario):
     user = request.getfixturevalue(usuario)
     headers = {"Authorization": f"Bearer {token_para(user)}"}
 
-    _verificar_todas(client, _requisicoes(alimento_arroz, uuid.uuid4()), headers, (403,))
+    r = client.get(URL, headers=headers)
+
+    assert r.status_code == 200
+    assert r.json() == {"itens": [], "total": 0}
+
+
+def test_entregador_nao_lista_marmitas(client, entregador_user, token_para):
+    headers = {"Authorization": f"Bearer {token_para(entregador_user)}"}
+
+    assert client.get(URL, headers=headers).status_code == 403
 
 
 def test_token_de_cliente_nao_acessa_rotas_admin(client, cliente, token_para_cliente, alimento_arroz):

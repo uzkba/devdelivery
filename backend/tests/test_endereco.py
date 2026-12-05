@@ -46,12 +46,12 @@ class TestCriarEnderecoStaff:
         )
         assert response.status_code == 201
 
-    def test_criar_endereco_com_role_caixa_sucesso(self, client, cliente, caixa_user):
+    def test_criar_endereco_com_role_caixa_retorna_403(self, client, cliente, caixa_user):
         token = _login(client, "carlos.caixa")
         response = client.post(
             f"/clientes/{cliente.id}/enderecos/", json=ENDERECO_PAYLOAD, headers=_auth_header(token)
         )
-        assert response.status_code == 201
+        assert response.status_code == 403
 
     def test_criar_endereco_cliente_inexistente_retorna_404(self, client, admin_user):
         token = _login(client, "maria.admin")
@@ -97,10 +97,10 @@ class TestListarEnderecosStaff:
         response = client.get(f"/clientes/{cliente.id}/enderecos/", headers=_auth_header(token))
         assert response.status_code == 200
 
-    def test_listar_com_role_caixa_retorna_200(self, client, cliente, caixa_user):
+    def test_listar_com_role_caixa_retorna_403(self, client, cliente, caixa_user):
         token = _login(client, "carlos.caixa")
         response = client.get(f"/clientes/{cliente.id}/enderecos/", headers=_auth_header(token))
-        assert response.status_code == 200
+        assert response.status_code == 403
 
     def test_listar_com_role_nao_permitida_retorna_403(self, client, cliente, entregador_user):
         token = _login(client, "pedro.entregador")

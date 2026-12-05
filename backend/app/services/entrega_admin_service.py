@@ -45,7 +45,7 @@ def salvar_configuracao(
 ) -> RestaurantDeliverySettings:
     if payload.modo == DeliveryChargeMode.BAIRRO and _contar_bairros_ativos(db, restaurant_id) == 0:
         raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
             "Cadastre ao menos um bairro ativo antes de usar a cobrança por bairro.",
         )
 

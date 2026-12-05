@@ -26,7 +26,7 @@ PERMISSOES_POR_PAPEL: dict[str, frozenset[Permissao]] = {
         {_P.CATALOGO_LER, _P.ITEM_ESGOTAR, _P.PEDIDO_VER, _P.PEDIDO_OPERAR, _P.CLIENTE_ATENDER}
     ),
     "caixa": frozenset(
-        {_P.CATALOGO_LER, _P.PEDIDO_VER, _P.CLIENTE_ATENDER, _P.CAIXA_OPERAR, _P.RELATORIO_VER}
+        {_P.CATALOGO_LER, _P.PEDIDO_VER, _P.CAIXA_OPERAR, _P.RELATORIO_VER}
     ),
     "entregador": frozenset({_P.ENTREGA_PROPRIA}),
 }

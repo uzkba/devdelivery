@@ -27,4 +27,7 @@ Thumbs.db
 # Logs
 *.log
 
+# Arquivos .txt
+backend/tests/rotas_sem_teste_de_sucesso.txt
+
 node_modules/
