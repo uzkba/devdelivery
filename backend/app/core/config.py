@@ -48,6 +48,17 @@ def docs_ativas(env: Mapping[str, str] | None = None) -> bool:
     return ambiente_atual(variaveis) != "production"
 
 
+def ler_booleano(nome: str, padrao: bool, env: Mapping[str, str] | None = None) -> bool:
+    bruto = (_variaveis(env).get(nome) or "").strip().lower()
+    if not bruto:
+        return padrao
+    if bruto in _VERDADEIROS:
+        return True
+    if bruto in _FALSOS:
+        return False
+    raise ValueError(f"{nome} deve ser true ou false (recebido: {bruto!r}).")
+
+
 def problemas_de_configuracao(env: Mapping[str, str] | None = None) -> list[str]:
     variaveis = _variaveis(env)
     producao = ambiente_atual(variaveis) == "production"
@@ -79,3 +90,5 @@ def validar_configuracao(env: Mapping[str, str] | None = None) -> None:
 validar_configuracao()
 CORS_ORIGINS = ler_cors_origins()
 DOCS_ATIVAS = docs_ativas()
+RATE_LIMIT_ATIVO = ler_booleano("RATE_LIMIT_ENABLED", True)
+CONFIAR_X_REAL_IP = ler_booleano("TRUST_X_REAL_IP", False)

@@ -19,6 +19,8 @@ BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
 load_dotenv(BACKEND_ROOT / ".env.test")
 
+os.environ["RATE_LIMIT_ENABLED"] = "false"
+
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 DATABASE_URL = os.getenv("DATABASE_URL")

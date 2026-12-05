@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.core.config import CORS_ORIGINS, DOCS_ATIVAS
+from app.core.config import CORS_ORIGINS, DOCS_ATIVAS, RATE_LIMIT_ATIVO, CONFIAR_X_REAL_IP
+from app.core.limite_tentativas import LimiteDeTentativasMiddleware
 from app.routers import (
     alimento_route,
     autenticacao_route,
@@ -32,6 +33,12 @@ app = FastAPI(
     docs_url="/docs" if DOCS_ATIVAS else None,
     redoc_url="/redoc" if DOCS_ATIVAS else None,
     openapi_url="/openapi.json" if DOCS_ATIVAS else None,
+)
+
+app.add_middleware(
+    LimiteDeTentativasMiddleware,
+    ativo=RATE_LIMIT_ATIVO,
+    confiar_x_real_ip=CONFIAR_X_REAL_IP,
 )
 
 app.add_middleware(
