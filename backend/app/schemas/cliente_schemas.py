@@ -25,3 +25,12 @@ class ClienteRegistrarIn(BaseModel):
 class ClienteLoginIn(BaseModel):
     phone: str
     password: str
+
+class ClienteUpdateIn(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=150)
+    phone: str | None = Field(None, min_length=8, max_length=20)
+    current_password: str | None = Field(None, max_length=200)
+
+class ClienteTrocarSenhaIn(BaseModel):
+    current_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=1)

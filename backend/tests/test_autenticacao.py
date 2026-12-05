@@ -128,3 +128,24 @@ class TestMe:
             "/auth/me", headers={"Authorization": "Bearer token.invalido.aqui"}
         )
         assert response.status_code == 401
+
+
+def test_token_admin_oauth2_form_devolve_token_utilizavel(client, admin_user):
+    resp = client.post(
+        "/auth/token/admin",
+        data={"username": admin_user.login, "password": "senha123"},
+    )
+    assert resp.status_code == 200, resp.text
+    token = resp.json()["access_token"]
+
+    me = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["login"] == admin_user.login
+
+
+def test_token_admin_oauth2_form_rejeita_senha_errada(client, admin_user):
+    resp = client.post(
+        "/auth/token/admin",
+        data={"username": admin_user.login, "password": "errada"},
+    )
+    assert resp.status_code == 401

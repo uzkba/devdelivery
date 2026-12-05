@@ -5,8 +5,9 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.model.models import Order, OrderStatus
+from app.core import periodo
 
-STATUS_CANCELADO_CODIGO = "CANCELADO"
+STATUS_NAO_FATURAVEIS = ("CANCELADO", "RECUSADO")
 
 class ClienteNaoEncontrado(Exception):
     pass
@@ -31,8 +32,8 @@ def get_relatorio_pedidos(
         if tem_pedido_no_restaurante is None:
             raise ClienteNaoEncontrado()
 
-    inicio_dt = datetime.combine(data_inicio, time.min)
-    fim_dt = datetime.combine(data_fim + timedelta(days=1), time.min)
+    inicio_dt = periodo.intervalo_do_dia_em_utc(data_inicio)[0]
+    fim_dt = periodo.intervalo_do_dia_em_utc(data_fim)[1]
 
     filtros = [
         Order.restaurant_id == restaurant_id,
@@ -56,7 +57,7 @@ def get_relatorio_pedidos(
     )
 
     quantidade_pedidos = sum(linha.quantidade for linha in por_status)
-    faturaveis = [linha for linha in por_status if linha.codigo != STATUS_CANCELADO_CODIGO]
+    faturaveis = [linha for linha in por_status if linha.codigo not in STATUS_NAO_FATURAVEIS]
     valor_total = sum(linha.valor_total for linha in faturaveis)
     pedidos_faturaveis = sum(linha.quantidade for linha in faturaveis)
     ticket_medio = (valor_total / pedidos_faturaveis) if pedidos_faturaveis else 0

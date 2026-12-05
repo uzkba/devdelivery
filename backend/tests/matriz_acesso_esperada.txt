@@ -1,0 +1,114 @@
+GET     /admin/combos                                                  admin    admin,atendente,caixa
+POST    /admin/combos                                                  admin    so admin
+GET     /admin/combos/{alvo_id}/disponibilidade                        admin    so admin
+PUT     /admin/combos/{alvo_id}/disponibilidade                        admin    so admin
+DELETE  /admin/combos/{alvo_id}/disponibilidade/excecoes/{data}        admin    so admin
+PUT     /admin/combos/{alvo_id}/disponibilidade/excecoes/{data}        admin    so admin
+PATCH   /admin/combos/{alvo_id}/esgotado                               admin    admin,atendente
+DELETE  /admin/combos/{combo_id}                                       admin    so admin
+GET     /admin/combos/{combo_id}                                       admin    so admin
+PUT     /admin/combos/{combo_id}                                       admin    so admin
+PATCH   /admin/combos/{combo_id}/ativo                                 admin    so admin
+DELETE  /admin/combos/{combo_id}/imagem                                admin    so admin
+POST    /admin/combos/{combo_id}/imagem                                admin    so admin
+GET     /admin/equipe                                                  admin    so admin
+GET     /admin/equipe/convites                                         admin    so admin
+POST    /admin/equipe/convites                                         admin    so admin
+DELETE  /admin/equipe/convites/{convite_id}                            admin    so admin
+POST    /admin/equipe/convites/{convite_id}/reenviar                   admin    so admin
+GET     /admin/equipe/papeis                                           admin    so admin
+PATCH   /admin/equipe/{membro_id}                                      admin    so admin
+POST    /admin/equipe/{membro_id}/redefinir-senha                      admin    so admin
+GET     /admin/marmitas                                                admin    admin,atendente,caixa
+POST    /admin/marmitas                                                admin    so admin
+GET     /admin/marmitas/{alvo_id}/disponibilidade                      admin    so admin
+PUT     /admin/marmitas/{alvo_id}/disponibilidade                      admin    so admin
+DELETE  /admin/marmitas/{alvo_id}/disponibilidade/excecoes/{data}      admin    so admin
+PUT     /admin/marmitas/{alvo_id}/disponibilidade/excecoes/{data}      admin    so admin
+PATCH   /admin/marmitas/{alvo_id}/esgotado                             admin    admin,atendente
+DELETE  /admin/marmitas/{marmita_id}                                   admin    so admin
+GET     /admin/marmitas/{marmita_id}                                   admin    so admin
+PUT     /admin/marmitas/{marmita_id}                                   admin    so admin
+PATCH   /admin/marmitas/{marmita_id}/ativo                             admin    so admin
+DELETE  /admin/marmitas/{marmita_id}/imagem                            admin    so admin
+POST    /admin/marmitas/{marmita_id}/imagem                            admin    so admin
+GET     /admin/restaurante                                             admin    so admin
+PATCH   /admin/restaurante                                             admin    so admin
+GET     /admin/restaurante/entrega                                     admin    so admin
+PUT     /admin/restaurante/entrega                                     admin    so admin
+GET     /admin/restaurante/entrega/bairros                             admin    so admin
+POST    /admin/restaurante/entrega/bairros                             admin    so admin
+DELETE  /admin/restaurante/entrega/bairros/{bairro_id}                 admin    so admin
+PUT     /admin/restaurante/entrega/bairros/{bairro_id}                 admin    so admin
+PUT     /admin/restaurante/horarios                                    admin    so admin
+GET     /admin/restaurante/pagamentos                                  admin    so admin
+PUT     /admin/restaurante/pagamentos                                  admin    so admin
+PATCH   /admin/restaurante/pausa                                       admin    so admin
+GET     /admin/restaurante/slug-disponivel                             admin    so admin
+GET     /alimentos                                                     admin    admin,atendente,caixa
+POST    /alimentos                                                     admin    so admin
+DELETE  /alimentos/{alimento_id}                                       admin    so admin
+GET     /alimentos/{alimento_id}                                       admin    so admin
+PUT     /alimentos/{alimento_id}                                       admin    so admin
+DELETE  /alimentos/{alimento_id}/imagem                                admin    so admin
+POST    /alimentos/{alimento_id}/imagem                                admin    so admin
+GET     /alimentos/{alvo_id}/disponibilidade                           admin    so admin
+PUT     /alimentos/{alvo_id}/disponibilidade                           admin    so admin
+DELETE  /alimentos/{alvo_id}/disponibilidade/excecoes/{data}           admin    so admin
+PUT     /alimentos/{alvo_id}/disponibilidade/excecoes/{data}           admin    so admin
+PATCH   /alimentos/{alvo_id}/esgotado                                  admin    admin,atendente
+GET     /auth/me                                                       admin    admin,atendente,caixa,entregador
+PATCH   /auth/me                                                       admin    admin,atendente,caixa,entregador
+POST    /auth/me/senha                                                 admin    admin,atendente,caixa,entregador
+POST    /caixa/abrir                                                   admin    admin,caixa
+GET     /caixa/dia                                                     admin    admin,caixa
+POST    /caixa/fechar                                                  admin    admin,caixa
+GET     /caixa/historico                                               admin    admin,caixa
+GET     /caixa/historico/{fechamento_id}                               admin    admin,caixa
+GET     /caixa/movimentos                                              admin    admin,caixa
+POST    /caixa/reabrir                                                 admin    so admin
+GET     /categorias                                                    admin    admin,atendente,caixa
+POST    /categorias                                                    admin    so admin
+DELETE  /categorias/{categoria_id}                                     admin    so admin
+GET     /categorias/{categoria_id}                                     admin    admin,atendente,caixa
+PUT     /categorias/{categoria_id}                                     admin    so admin
+POST    /clientes/                                                     admin    so admin
+GET     /clientes/me                                                   cliente  -
+PATCH   /clientes/me                                                   cliente  -
+GET     /clientes/me/enderecos/                                        cliente  -
+POST    /clientes/me/enderecos/                                        cliente  -
+DELETE  /clientes/me/enderecos/{endereco_id}                           cliente  -
+PUT     /clientes/me/enderecos/{endereco_id}                           cliente  -
+PATCH   /clientes/me/enderecos/{endereco_id}/padrao                    cliente  -
+POST    /clientes/me/senha                                             cliente  -
+GET     /clientes/{cliente_id}/enderecos/                              admin    admin,atendente
+POST    /clientes/{cliente_id}/enderecos/                              admin    admin,atendente
+DELETE  /clientes/{cliente_id}/enderecos/{endereco_id}                 admin    admin,atendente
+PUT     /clientes/{cliente_id}/enderecos/{endereco_id}                 admin    admin,atendente
+GET     /entregador/entregas                                           admin    admin,entregador
+POST    /entregador/entregas/{pedido_id}/entregue                      admin    admin,entregador
+GET     /painel/avisos                                                 admin    admin,atendente
+GET     /painel/hoje                                                   admin    so admin
+GET     /pedidos                                                       admin    admin,atendente,caixa
+POST    /pedidos                                                       cliente  -
+GET     /pedidos/cliente/{pedido_id}                                   cliente  -
+GET     /pedidos/cliente/{pedido_id}/repetir                           cliente  -
+GET     /pedidos/entregadores                                          admin    admin,atendente
+GET     /pedidos/me                                                    cliente  -
+GET     /pedidos/me/avisos                                             cliente  -
+GET     /pedidos/me/meses                                              cliente  -
+GET     /pedidos/{pedido_id}                                           admin    admin,atendente,caixa
+POST    /pedidos/{pedido_id}/aceitar                                   admin    admin,atendente
+POST    /pedidos/{pedido_id}/cancelar                                  admin    admin,atendente
+POST    /pedidos/{pedido_id}/entregue                                  admin    admin,atendente
+POST    /pedidos/{pedido_id}/enviar                                    admin    admin,atendente
+PATCH   /pedidos/{pedido_id}/pagamento                                 admin    admin,atendente
+GET     /pedidos/{pedido_id}/pagamento/historico                       admin    admin,atendente
+POST    /pedidos/{pedido_id}/preparo                                   admin    admin,atendente
+POST    /pedidos/{pedido_id}/pronto                                    admin    admin,atendente
+POST    /pedidos/{pedido_id}/recusar                                   admin    admin,atendente
+POST    /pedidos/{pedido_id}/retirado                                  admin    admin,atendente
+GET     /relatorios/horarios-de-pico                                   admin    admin,caixa
+GET     /relatorios/itens-campeoes                                     admin    admin,caixa
+GET     /relatorios/pedidos                                            admin    admin,caixa
+GET     /relatorios/vendas                                             admin    admin,caixa

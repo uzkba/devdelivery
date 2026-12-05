@@ -1,10 +1,13 @@
 import os
 from logging.config import fileConfig
 from pathlib import Path
+import sys
 
 from dotenv import load_dotenv
 from sqlalchemy import engine_from_config, pool
 from alembic import context
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 
 from app.core.database import Base
 from app.model.models import *
@@ -24,7 +27,7 @@ else:
     env_file = BACKEND_ROOT / ".env"
 
 # Carrega o arquivo de ambiente
-load_dotenv(env_file, override=True)
+load_dotenv(env_file, override=(environment == "test"))
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 

@@ -1,11 +1,11 @@
 import os
-import uuid
-from pathlib import Path
-
-from decimal import Decimal
-from pathlib import Path
-
 import pytest
+import re
+from urllib.parse import urlparse
+
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from decimal import Decimal
 from alembic import command
 from alembic.config import Config
 from dotenv import load_dotenv
@@ -13,34 +13,52 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
+from app.core.armazenamento import ErroArmazenamento, get_armazenamento, get_armazenamento_opcional
+
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
-# Carrega variáveis de ambiente
 load_dotenv(BACKEND_ROOT / ".env.test")
+
+os.environ["RATE_LIMIT_ENABLED"] = "false"
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-# Importações da aplicação
 from main import app
 from app.core.database import get_db
 from app.core.seguranca import hash_password
-from app.routers.autenticacao_route import create_access_token
+from app.routers.autenticacao_route import create_access_token, gerar_token_admin
+from app.routers.cliente_route import gerar_token_cliente
+from app.services import pedido_fluxo
 from app.model.models import (
-    Base,
     AdminUser,
     Order,
+    OrderItem,
     OrderStatus,
+    OrderStatusHistory,
     PaymentMethod,
     Restaurant,
-    AuditLog,
     Client,
     CustomerAddress,
+    Food,
+    FoodCategory,
+    MealBox,
+    MealBoxKind,
+    Combo,
+    PaymentMethod,
+    RestaurantPaymentMethod,
 )
 
 engine = create_engine(DATABASE_URL)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+FORMAS_PAGAMENTO_PADRAO = [
+    ("DINHEIRO", "Dinheiro"),
+    ("PIX", "Pix"),
+    ("CARTAO_CREDITO", "Cartão de Crédito"),
+    ("CARTAO_DEBITO", "Cartão de Débito"),
+]
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -87,32 +105,58 @@ def client(db):
 @pytest.fixture()
 def token_para_cliente(db):
     def _token_para_cliente(cliente) -> str:
-        return create_access_token(data={"sub": str(cliente.id), "type": "client"})
+        return gerar_token_cliente(cliente).access_token
     return _token_para_cliente
 
 
 @pytest.fixture()
 def token_para(db):
     def _token_para(user) -> str:
-        return create_access_token(
-            data={
-                "sub": str(user.id),
-                "login": user.login,
-                "name": user.name,
-                "role": user.role,
-                "restaurant_id": str(user.restaurant_id),
-            }
-        )
+        return gerar_token_admin(user).access_token
     return _token_para
 
 
 @pytest.fixture()
 def restaurante(db):
-    r = Restaurant(trade_name="Marmitas da Vovó", latitude=-23.5505, longitude=-46.6333)
+    r = Restaurant(
+        trade_name="Marmitas da Vovó",
+        slug="marmitas-da-vovo",
+    )
     db.add(r)
+    db.flush()
+    for codigo, nome in FORMAS_PAGAMENTO_PADRAO:
+        forma = _get_or_create_payment_method(db, codigo, nome)
+        db.add(RestaurantPaymentMethod(restaurant_id=r.id, payment_method_id=forma.id))
     db.flush()
     db.refresh(r)
     return r
+
+
+@pytest.fixture()
+def aceitar_formas(db):
+    
+    def _aceitar(restaurante, *codigos):
+        desejadas = {
+            db.query(PaymentMethod).filter_by(code=codigo).one().id for codigo in codigos
+        }
+        atuais = {
+            vinculo.payment_method_id: vinculo
+            for vinculo in db.query(RestaurantPaymentMethod)
+            .filter(RestaurantPaymentMethod.restaurant_id == restaurante.id)
+            .all()
+        }
+        for forma_id, vinculo in atuais.items():
+            if forma_id not in desejadas:
+                db.delete(vinculo)
+        for forma_id in desejadas - atuais.keys():
+            db.add(
+                RestaurantPaymentMethod(
+                    restaurant_id=restaurante.id, payment_method_id=forma_id
+                )
+            )
+        db.flush()
+
+    return _aceitar
 
 
 @pytest.fixture()
@@ -197,8 +241,6 @@ def endereco(db, cliente):
         number="123",
         neighborhood="Centro",
         primary_address=True,
-        latitude=Decimal("-23.555000"),
-        longitude=Decimal("-46.635000")
     )
     db.add(e)
     db.flush()
@@ -214,8 +256,6 @@ def endereco_secundario(db, cliente):
         number="456",
         neighborhood="Bairro Novo",
         primary_address=False,
-        latitude=Decimal("-23.560000"),
-        longitude=Decimal("-46.640000")
     )
     db.add(e)
     db.flush()
@@ -273,7 +313,10 @@ def entregador_user(db, restaurante):
 
 @pytest.fixture()
 def outro_restaurante(db):
-    r = Restaurant(trade_name="Marmitas do Zé (Restaurante B)", latitude=-23.5505, longitude=-46.6333)
+    r = Restaurant(
+        trade_name="Marmitas do Zé (Restaurante B)",
+        slug="marmitas-do-ze",
+    )
     db.add(r)
     db.flush()
     db.refresh(r)
@@ -364,57 +407,6 @@ def pedido_teste(db, restaurante, cliente, endereco, forma_pagamento_dinheiro, s
 
 
 @pytest.fixture()
-def log_do_outro_restaurante(db, outro_restaurante):
-    log = AuditLog(
-        restaurant_id=outro_restaurante.id,
-        user_id=None,
-        entity="alimento",
-        entity_id=str(uuid.uuid4()),
-        action="CRIACAO",
-        previous_data=None,
-        new_data={"nome": "Prato de outro restaurante"},
-    )
-    db.add(log)
-    db.flush()
-    db.refresh(log)
-    return log
-
-
-@pytest.fixture()
-def algum_log_de_pedido(db, restaurante):
-    log = AuditLog(
-        restaurant_id=restaurante.id,
-        user_id=None,
-        entity="pedido",
-        entity_id=str(uuid.uuid4()),
-        action="CRIACAO",
-        previous_data=None,
-        new_data={"total_amount": "25.90"},
-    )
-    db.add(log)
-    db.flush()
-    db.refresh(log)
-    return log
-
-
-@pytest.fixture()
-def algum_log_de_alimento(db, restaurante, admin_user):
-    log = AuditLog(
-        restaurant_id=restaurante.id,
-        user_id=admin_user.id,
-        entity="alimento",
-        entity_id=str(uuid.uuid4()),
-        action="CRIACAO",
-        previous_data=None,
-        new_data={"nome": "Feijoada"},
-    )
-    db.add(log)
-    db.flush()
-    db.refresh(log)
-    return log
-
-
-@pytest.fixture()
 def status_entregue(db):
     return _get_or_create_status(db, "ENTREGUE", "Entregue", 5, True)
 
@@ -454,3 +446,356 @@ def criar_pedido_direto(db, restaurante, cliente, endereco):
         db.refresh(pedido)
         return pedido
     return _criar
+
+
+@pytest.fixture()
+def novo_pedido(db, criar_pedido_direto, forma_pagamento_dinheiro):
+    def _novo(codigo="CRIADO", **extra):
+        status = db.query(OrderStatus).filter_by(code=codigo).one()
+        return criar_pedido_direto(
+            status,
+            forma_pagamento_dinheiro,
+            Decimal("25.00"),
+            datetime(2026, 11, 10, 12, 0),
+            **extra,
+        )
+
+    return _novo
+
+
+@pytest.fixture()
+def admin_headers(admin_user, token_para):
+    return {"Authorization": f"Bearer {token_para(admin_user)}"}
+    
+    
+@pytest.fixture()
+def outro_admin_headers(outro_admin_user, token_para):
+    return {"Authorization": f"Bearer {token_para(outro_admin_user)}"}
+    
+    
+# ---------------------------------------------------------------------------
+# Categorias
+# ---------------------------------------------------------------------------
+def _nova_categoria(db, restaurante, nome, tipo="composicao", **extra):
+    c = FoodCategory(restaurant_id=restaurante.id, name=nome, display_order=0, type=tipo, **extra)
+    db.add(c)
+    db.flush()
+    db.refresh(c)
+    return c
+    
+    
+@pytest.fixture()
+def cat_composicao(db, restaurante):
+    return _nova_categoria(db, restaurante, "Carnes")
+    
+    
+@pytest.fixture()
+def cat_composicao_2(db, restaurante):
+    return _nova_categoria(db, restaurante, "Acompanhamentos")
+    
+    
+@pytest.fixture()
+def cat_composicao_inativa(db, restaurante):
+    return _nova_categoria(db, restaurante, "Categoria Inativa", is_active=False)
+    
+    
+@pytest.fixture()
+def cat_venda(db, restaurante):
+    return _nova_categoria(db, restaurante, "Pratos do dia", tipo="venda")
+    
+    
+@pytest.fixture()
+def cat_composicao_b(db, outro_restaurante):
+    return _nova_categoria(db, outro_restaurante, "Carnes do B")
+    
+    
+# ---------------------------------------------------------------------------
+# Alimentos
+# ---------------------------------------------------------------------------
+def _novo_alimento(db, restaurante, nome, categoria=None, **extra):
+    dados = dict(
+        restaurant_id=restaurante.id,
+        name=nome,
+        is_active=True,
+    )
+    if categoria is not None:
+        dados.update(composition_category_id=categoria.id)
+    dados.update(extra)
+    f = Food(**dados)
+    db.add(f)
+    db.flush()
+    db.refresh(f)
+    return f
+    
+    
+@pytest.fixture()
+def alimento_arroz(db, restaurante, cat_composicao):
+    return _novo_alimento(db, restaurante, "Arroz", cat_composicao)
+    
+    
+@pytest.fixture()
+def alimento_feijao(db, restaurante, cat_composicao_2):
+    return _novo_alimento(db, restaurante, "Feijão", cat_composicao_2)
+    
+    
+@pytest.fixture()
+def alimento_inativo(db, restaurante, cat_composicao):
+    return _novo_alimento(db, restaurante, "Alimento Inativo", cat_composicao, is_active=False)
+    
+    
+@pytest.fixture()
+def alimento_so_venda(db, restaurante, cat_venda):
+    """Avulso puro: so categoria de venda, sem categoria de composicao."""
+    return _novo_alimento(
+        db,
+        restaurante,
+        "Feijoada",
+        categoria=None,
+        sale_category_id=cat_venda.id,
+        is_sellable_alone=True,
+        standalone_price=Decimal("32.90"),
+    )
+    
+    
+@pytest.fixture()
+def alimento_b(db, outro_restaurante, cat_composicao_b):
+    return _novo_alimento(db, outro_restaurante, "Alimento do B", cat_composicao_b)
+    
+    
+# ---------------------------------------------------------------------------
+# Marmitas criadas direto no banco (usadas como insumo dos testes de combo)
+# ---------------------------------------------------------------------------
+def _nova_marmita(db, restaurante, nome, tipo, **extra):
+    m = MealBox(restaurant_id=restaurante.id, name=nome, kind=tipo, price=Decimal("20.00"), **extra)
+    db.add(m)
+    db.flush()
+    db.refresh(m)
+    return m
+    
+    
+@pytest.fixture()
+def marmita_pronta(db, restaurante):
+    return _nova_marmita(db, restaurante, "Marmita Pronta", MealBoxKind.READY)
+    
+    
+@pytest.fixture()
+def marmita_personalizavel(db, restaurante):
+    return _nova_marmita(db, restaurante, "Marmita Personalizável", MealBoxKind.CUSTOMIZABLE)
+    
+    
+@pytest.fixture()
+def marmita_inativa(db, restaurante):
+    return _nova_marmita(db, restaurante, "Marmita Inativa", MealBoxKind.READY, is_active=False)
+    
+    
+@pytest.fixture()
+def marmita_b(db, outro_restaurante):
+    return _nova_marmita(db, outro_restaurante, "Marmita do B", MealBoxKind.READY)
+
+
+@pytest.fixture()
+def combo_teste(db, restaurante):
+    combo = Combo(restaurant_id=restaurante.id, name="Combo Teste", price=Decimal("30.00"))
+    db.add(combo)
+    db.flush()
+    db.refresh(combo)
+    return combo
+
+
+@pytest.fixture()
+def cat_venda_bebida(db, restaurante):
+    return _nova_categoria(db, restaurante, "Bebidas", tipo="venda", group="bebida")
+
+
+@pytest.fixture()
+def alimento_bebida(db, restaurante, cat_venda_bebida):
+    return _novo_alimento(
+        db,
+        restaurante,
+        "Suco de laranja",
+        categoria=None,
+        sale_category_id=cat_venda_bebida.id,
+        is_sellable_alone=True,
+        standalone_price=Decimal("8.00"),
+    )
+
+
+ORDEM_STATUS = {
+    "CRIADO": 1,
+    "CONFIRMADO": 2,
+    "EM_PREPARO": 3,
+    "PRONTO": 4,
+    "SAIU_PARA_ENTREGA": 5,
+    "ENTREGUE": 6,
+    "RETIRADO": 7,
+    "CANCELADO": 8,
+    "RECUSADO": 9,
+}
+
+
+def _status_por_codigo(db, codigo):
+    return _get_or_create_status(
+        db, codigo, codigo, ORDEM_STATUS[codigo], codigo in pedido_fluxo.FINAIS
+    )
+
+
+@pytest.fixture()
+def pedido_em(db, criar_pedido_direto, forma_pagamento_dinheiro):
+    def _criar(codigo, criado_em, total="20.00", **extra):
+        return criar_pedido_direto(
+            _status_por_codigo(db, codigo),
+            forma_pagamento_dinheiro,
+            Decimal(total),
+            criado_em,
+            **extra,
+        )
+
+    return _criar
+
+
+@pytest.fixture()
+def registrar_mudanca(db):
+    def _registrar(pedido, codigo, momento):
+        registro = OrderStatusHistory(
+            order_id=pedido.id,
+            new_status_id=_status_por_codigo(db, codigo).id,
+            changed_at=momento,
+        )
+        db.add(registro)
+        db.flush()
+        return registro
+
+    return _registrar
+
+
+@pytest.fixture()
+def adicionar_item(db):
+    def _adicionar(pedido, nome, quantidade, preco="10.00", **ids):
+        item = OrderItem(
+            order_id=pedido.id,
+            food_name=nome,
+            quantity=quantidade,
+            base_price=Decimal(preco),
+            subtotal=Decimal(preco) * quantidade,
+            **ids,
+        )
+        db.add(item)
+        db.flush()
+        return item
+
+    return _adicionar
+
+
+@pytest.fixture()
+def utc_ha_minutos():
+    def _momento(minutos=0):
+        return datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=minutos)
+
+    return _momento
+
+
+# ---------------------------------------------------------------------------
+# Storage de imagens (falso, sem rede)
+# ---------------------------------------------------------------------------
+URL_BASE_IMAGENS = "https://img.teste"
+
+
+class ArmazenamentoFalso:
+    def __init__(self):
+        self.objetos: dict[str, tuple[bytes, str]] = {}
+        self.removidos: list[str] = []
+        self.falhar_envio = False
+        self.falhar_remocao = False
+
+    def url_de(self, chave):
+        return f"{URL_BASE_IMAGENS}/{chave}"
+
+    def chave_da_url(self, url):
+        prefixo = URL_BASE_IMAGENS + "/"
+        return url[len(prefixo):] if url and url.startswith(prefixo) else None
+
+    def enviar(self, chave, conteudo, content_type):
+        if self.falhar_envio:
+            raise ErroArmazenamento("falha")
+        self.objetos[chave] = (conteudo, content_type)
+        return self.url_de(chave)
+
+    def remover(self, chave):
+        if self.falhar_remocao:
+            raise ErroArmazenamento("falha")
+        self.removidos.append(chave)
+        self.objetos.pop(chave, None)
+
+
+@pytest.fixture()
+def storage_falso():
+    falso = ArmazenamentoFalso()
+    app.dependency_overrides[get_armazenamento] = lambda: falso
+    app.dependency_overrides[get_armazenamento_opcional] = lambda: falso
+    yield falso
+    app.dependency_overrides.pop(get_armazenamento, None)
+    app.dependency_overrides.pop(get_armazenamento_opcional, None)
+
+
+# ---------------------------------------------------------------------------
+# Relatório de rotas sem chamada bem-sucedida em nenhum teste (COBERTURA_ROTAS=1)
+# ---------------------------------------------------------------------------
+_CHAMADAS_OK: set[tuple[str, str]] = set()
+_gravando = True
+_request_original = TestClient.request
+
+
+def _request_registrando(self, method, url, *args, **kwargs):
+    resposta = _request_original(self, method, url, *args, **kwargs)
+    if _gravando and resposta.status_code < 400:
+        _CHAMADAS_OK.add((str(method).upper(), urlparse(str(url)).path))
+    return resposta
+
+
+TestClient.request = _request_registrando
+
+
+@pytest.fixture(autouse=True)
+def _controlar_gravacao(request):
+    global _gravando
+    _gravando = "test_auditoria_rotas" not in request.node.nodeid
+    yield
+    _gravando = True
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if os.getenv("COBERTURA_ROTAS") != "1":
+        return
+
+    def normalizar(caminho):
+        return caminho.rstrip("/") or "/"
+
+    metodos = ("get", "post", "put", "patch", "delete")
+    rotas = [
+        (m.upper(), p)
+        for p, operacoes in app.openapi()["paths"].items()
+        for m in operacoes
+        if m in metodos
+    ]
+    modelos = [
+        (m, p, re.compile("^" + re.sub(r"\{\w+\}", "[^/]+", normalizar(p)) + "$"))
+        for m, p in rotas
+    ]
+
+    cobertas = set()
+    for metodo, caminho in _CHAMADAS_OK:
+        candidatos = [
+            (p.count("{"), m, p)
+            for m, p, rx in modelos
+            if m == metodo and rx.match(normalizar(caminho))
+        ]
+        if candidatos:
+            _, m, p = min(candidatos)
+            cobertas.add((m, p))
+
+    faltando = sorted(set(rotas) - cobertas, key=lambda r: (r[1], r[0]))
+    cabecalho = f"{len(faltando)} de {len(rotas)} rotas sem nenhuma chamada com sucesso nos testes"
+    corpo = "\n".join(f"{m:<7} {p}" for m, p in faltando)
+    Path(__file__).with_name("rotas_sem_teste_de_sucesso.txt").write_text(
+        cabecalho + "\n" + corpo + "\n", encoding="utf-8"
+    )
