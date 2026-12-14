@@ -1,0 +1,2 @@
+1 de 128 rotas sem nenhuma chamada com sucesso nos testes
+POST    /auth/token/admin
