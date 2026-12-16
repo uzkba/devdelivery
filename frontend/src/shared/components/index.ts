@@ -1,3 +1,4 @@
+export { Alternador } from "./Alternador";
 export { Botao } from "./Botao";
 export { Campo } from "./Campo";
 export { CampoBusca } from "./CampoBusca";
