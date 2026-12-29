@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus, Tags } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { mensagemDeErro } from "@/shared/api/http";
 import {
@@ -8,9 +8,11 @@ import {
     EstadoVazio,
     Esqueleto,
     Folha,
+    IconeBotao,
 } from "@/shared/components";
 import { AbasCardapio } from "../components/AbasCardapio";
 import { CartaoItem } from "../components/CartaoItem";
+import { GerenciarCategorias } from "../components/GerenciarCategorias";
 import { useAcoesDosItens } from "../hooks/useAcoesDosItens";
 import { useListagemCardapio } from "../hooks/useListagemCardapio";
 import {
@@ -32,8 +34,9 @@ export function CardapioAdminPage() {
     const [aba, setAba] = useState<AbaCardapio>("marmitas");
     const [termo, setTermo] = useState("");
     const [filtro, setFiltro] = useState<FiltroCardapio | null>(null);
-    // Provisório: o título do que foi aberto. Os editores reais entram nas Partes 3 a 6.
+    // Provisório: o título do que foi aberto. Os editores reais entram nas Partes 4 a 6.
     const [aberto, setAberto] = useState<string | null>(null);
+    const [categoriasAbertas, setCategoriasAbertas] = useState(false);
 
     useEffect(() => {
         if (erro) console.error("Falha ao carregar o cardápio:", erro);
@@ -61,12 +64,17 @@ export function CardapioAdminPage() {
         <section className="py-5 lg:pt-6">
             <div className="flex items-center justify-between gap-3">
                 <h1 className="font-display text-[28px] font-extrabold">Cardápio</h1>
-                <Botao
-                    icone={<Plus className="size-4.5" aria-hidden />}
-                    onClick={() => setAberto(ABAS[aba].novo)}
-                >
-                    {ABAS[aba].novo}
-                </Botao>
+                <div className="flex items-center gap-2">
+                    <IconeBotao rotulo="Categorias" onClick={() => setCategoriasAbertas(true)}>
+                        <Tags className="size-5.5" />
+                    </IconeBotao>
+                    <Botao
+                        icone={<Plus className="size-4.5" aria-hidden />}
+                        onClick={() => setAberto(ABAS[aba].novo)}
+                    >
+                        {ABAS[aba].novo}
+                    </Botao>
+                </div>
             </div>
             <p className="mb-3 mt-1 text-[13px] text-texto-suave">
                 {carregando
@@ -160,6 +168,11 @@ export function CardapioAdminPage() {
                     O formulário de edição chega nas próximas partes da F1.
                 </p>
             </Folha>
+
+            <GerenciarCategorias
+                aberta={categoriasAbertas}
+                aoFechar={() => setCategoriasAbertas(false)}
+            />
         </section>
     );
 }
