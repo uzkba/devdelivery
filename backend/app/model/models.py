@@ -264,7 +264,13 @@ class FoodCategory(Base):
     group: Mapped[str | None] = mapped_column("grupo", String(10), nullable=True)
 
     __table_args__ = (
-        UniqueConstraint("restaurante_id", "nome"),
+        Index(
+            "uq_categoria_alimento_secao_nome",
+            "restaurante_id",
+            text("COALESCE(grupo, 'composicao')"),
+            text("lower(nome)"),
+            unique=True,
+        ),
         CheckConstraint("tipo IN ('composicao', 'venda')", name="ck_categoria_alimento_tipo"),
         CheckConstraint("grupo IS NULL OR grupo IN ('prato', 'bebida')", name="ck_categoria_alimento_grupo"),
         CheckConstraint("(tipo = 'venda') = (grupo IS NOT NULL)", name="ck_categoria_alimento_grupo_tipo"),
@@ -294,7 +300,10 @@ class Food(Base):
     is_featured: Mapped[bool] = mapped_column(
         "destaque", Boolean, default=False, server_default="false", nullable=False
     )
-    image_url: Mapped[str | None] = mapped_column("imagem_url", String(500))  # upload: Fase 5
+    image_url: Mapped[str | None] = mapped_column("imagem_url", String(500))
+    is_vegetarian: Mapped[bool] = mapped_column(
+        "vegetariano", Boolean, default=False, server_default="false", nullable=False
+    )
     sold_out_on: Mapped[date | None] = mapped_column("esgotado_em", Date, nullable=True)
     serves_people: Mapped[int | None] = mapped_column("serve_pessoas", Integer)
     portion_amount: Mapped[Decimal | None] = mapped_column("porcao_quantidade", Numeric(8, 2))
@@ -320,6 +329,10 @@ class Food(Base):
         lazy="selectin",
     )
 
+    @property
+    def is_product(self) -> bool:
+        """Produto (prato/bebida). Caso contrario e ingrediente de marmita."""
+        return self.sale_category_id is not None
     __table_args__ = (
         CheckConstraint(
             "NOT vendavel_avulso OR (preco_avulso IS NOT NULL AND categoria_venda_id IS NOT NULL)",
@@ -327,10 +340,21 @@ class Food(Base):
         ),
         CheckConstraint("preco_avulso IS NULL OR preco_avulso >= 0", name="ck_alimento_preco_avulso"),
         CheckConstraint(
-            "categoria_composicao_id IS NOT NULL OR categoria_venda_id IS NOT NULL",
-            name="ck_alimento_tem_categoria",
+            "(categoria_composicao_id IS NULL) <> (categoria_venda_id IS NULL)",
+            name="ck_alimento_natureza_exclusiva",
         ),
-                CheckConstraint("serve_pessoas IS NULL OR serve_pessoas BETWEEN 1 AND 50", name="ck_alimento_serve_pessoas"),
+        CheckConstraint(
+            "vendavel_avulso = (categoria_venda_id IS NOT NULL)",
+            name="ck_alimento_avulso_coerente",
+        ),
+        CheckConstraint(
+            "categoria_venda_id IS NOT NULL OR (preco_avulso IS NULL AND destaque = false "
+            "AND serve_pessoas IS NULL AND porcao_quantidade IS NULL AND porcao_unidade IS NULL "
+            "AND tempo_preparo_minutos IS NULL AND calorias_kcal IS NULL AND proteina_g IS NULL "
+            "AND carboidrato_g IS NULL AND gordura_g IS NULL)",
+            name="ck_alimento_ingrediente_simples",
+        ),
+        CheckConstraint("serve_pessoas IS NULL OR serve_pessoas BETWEEN 1 AND 50", name="ck_alimento_serve_pessoas"),
         CheckConstraint("porcao_quantidade IS NULL OR porcao_quantidade > 0", name="ck_alimento_porcao_quantidade"),
         CheckConstraint(
             "porcao_unidade IS NULL OR porcao_unidade IN ('g', 'kg', 'ml', 'l')",
@@ -381,8 +405,8 @@ class MealBoxKind(str, enum.Enum):
     devolvido pela API; o rotulo exibido ao cliente ("Pronta" etc.) e
     decisao de frontend."""
 
-    CUSTOMIZABLE = "PERSONALIZAVEL"  # cliente monta por categorias
-    READY = "PRONTA"  # composicao fixa definida pelo restaurante
+    CUSTOMIZABLE = "PERSONALIZAVEL"
+    READY = "PRONTA"
 
 
 class MealBox(TimestampMixin, Base):
@@ -404,7 +428,6 @@ class MealBox(TimestampMixin, Base):
     image_url: Mapped[str | None] = mapped_column("imagem_url", String(500))
     sold_out_on: Mapped[date | None] = mapped_column("esgotado_em", Date, nullable=True)
 
-    # Informacao nutricional opcional (cada restaurante decide se informa)
     calories_kcal: Mapped[int | None] = mapped_column("calorias_kcal", Integer)
     protein_g: Mapped[Decimal | None] = mapped_column("proteina_g", Numeric(6, 1))
     carbs_g: Mapped[Decimal | None] = mapped_column("carboidrato_g", Numeric(6, 1))
@@ -448,8 +471,10 @@ class MealBoxCategory(Base):
         "categoria_alimento_id", ForeignKey("categoria_alimento.id", ondelete="RESTRICT"), nullable=False
     )
     required_quantity: Mapped[int] = mapped_column("quantidade_exigida", Integer, nullable=False)
-    position: Mapped[int] = mapped_column("posicao", Integer, default=0, nullable=False)  # ordem de cadastro
-
+    position: Mapped[int] = mapped_column("posicao", Integer, default=0, nullable=False)
+    is_optional: Mapped[bool] = mapped_column(
+        "opcional", Boolean, default=False, server_default="false", nullable=False
+    )
     meal_box: Mapped["MealBox"] = relationship(back_populates="categories")
     food_category: Mapped["FoodCategory"] = relationship(lazy="joined")
 
