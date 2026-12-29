@@ -9,6 +9,7 @@ export { Esqueleto } from "./Esqueleto";
 export { Folha } from "./Folha";
 export { IconeBotao } from "./IconeBotao";
 export { Interruptor } from "./Interruptor";
+export { Segmentado } from "./Segmentado";
 export { Selo } from "./Selo";
 export { Stepper } from "./Stepper";
 export { ToastProvider } from "./ToastProvider";
