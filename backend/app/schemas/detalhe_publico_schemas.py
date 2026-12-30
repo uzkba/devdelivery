@@ -45,6 +45,7 @@ class CategoriaEscolhaOut(BaseModel):
     categoria_id: uuid.UUID
     nome: str
     quantidade_exigida: int
+    opcional: bool
     opcoes: list[OpcaoOut]
 
 

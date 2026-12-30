@@ -61,6 +61,7 @@ def _escolhas(escolhas: Sequence[EscolhaValidada]) -> list[dict]:
             "alimento_id": str(e.alimento.id),
             "nome": e.alimento.name,
             "quantidade": e.quantidade,
+            "opcional": e.opcional,
         }
         for e in escolhas
     ]

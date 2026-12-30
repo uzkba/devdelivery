@@ -119,6 +119,7 @@ def test_marmita_personalizavel_congela_as_escolhas_e_multiplica_a_quantidade(
             "alimento_id": str(frango.id),
             "nome": "Frango",
             "quantidade": 1,
+            "opcional": False,
         },
         {
             "categoria_id": str(cat_composicao_2.id),
@@ -126,6 +127,7 @@ def test_marmita_personalizavel_congela_as_escolhas_e_multiplica_a_quantidade(
             "alimento_id": str(arroz.id),
             "nome": "Arroz",
             "quantidade": 2,
+            "opcional": False,
         },
     ]
 

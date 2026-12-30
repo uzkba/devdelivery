@@ -62,6 +62,7 @@ def _categorias_para_escolha(
             "categoria_id": c.food_category_id,
             "nome": c.food_category.name,
             "quantidade_exigida": c.required_quantity,
+            "opcional": c.is_optional,
             "opcoes": [
                 {
                     "alimento_id": f.id,
@@ -92,7 +93,9 @@ def detalhar_marmita(
 
     pronta = caixa.kind == MealBoxKind.READY
     categorias = [] if pronta else _categorias_para_escolha(db, restaurant_id, caixa, hoje)
-    sem_opcoes = any(c["quantidade_exigida"] > 0 and not c["opcoes"] for c in categorias)
+    sem_opcoes = any(
+        c["quantidade_exigida"] > 0 and not c["opcional"] and not c["opcoes"] for c in categorias
+    )
 
     return {
         "id": caixa.id,

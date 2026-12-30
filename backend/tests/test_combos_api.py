@@ -127,8 +127,8 @@ def test_criar_com_alimento_de_outro_restaurante_da_422(client, admin_headers, a
 
 # ── criar ────────────────────────────────────────────────────────────
 
-def test_criar_combo_com_marmita_e_alimento(client, admin_headers, marmita_pronta, alimento_arroz):
-    payload = _combo([marmita_pronta], [alimento_arroz], descricao="Para dois", destaque=True)
+def test_criar_combo_com_marmita_e_alimento(client, admin_headers, marmita_pronta, alimento_so_venda):
+    payload = _combo([marmita_pronta], [alimento_so_venda], descricao="Para dois", destaque=True)
     payload["itens_marmita"][0]["quantidade"] = 2
     payload["itens_alimento"][0]["quantidade"] = 3
 
@@ -149,15 +149,15 @@ def test_criar_combo_com_marmita_e_alimento(client, admin_headers, marmita_pront
         }
     ]
     assert d["itens_alimento"] == [
-        {"alimento_id": str(alimento_arroz.id), "alimento_nome": "Arroz", "quantidade": 3}
+        {"alimento_id": str(alimento_so_venda.id), "alimento_nome": "Feijoada", "quantidade": 3}
     ]
 
 
-def test_criar_combo_so_com_alimentos(client, admin_headers, alimento_arroz, alimento_feijao):
-    d = _criar(client, admin_headers, _combo(alimentos=[alimento_arroz, alimento_feijao]))
+def test_criar_combo_so_com_alimentos(client, admin_headers, alimento_so_venda, alimento_bebida):
+    d = _criar(client, admin_headers, _combo(alimentos=[alimento_so_venda, alimento_bebida]))
 
     assert d["itens_marmita"] == []
-    assert [i["alimento_nome"] for i in d["itens_alimento"]] == ["Arroz", "Feijão"]
+    assert [i["alimento_nome"] for i in d["itens_alimento"]] == ["Feijoada", "Suco de laranja"]
 
 
 def test_criar_combo_so_com_marmitas(client, admin_headers, marmita_pronta, marmita_personalizavel):
@@ -173,9 +173,9 @@ def test_combo_aceita_qualquer_alimento_inclusive_avulso_puro(client, admin_head
     assert d["itens_alimento"][0]["alimento_nome"] == "Feijoada"
 
 
-def test_preco_do_combo_e_independente_da_soma_dos_itens(client, admin_headers, marmita_pronta, alimento_arroz):
+def test_preco_do_combo_e_independente_da_soma_dos_itens(client, admin_headers, marmita_pronta, alimento_so_venda):
     # marmita (20.00) + alimento (10.00) = 30.00, mas o combo custa 9.90
-    d = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_arroz], preco="9.90"))
+    d = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_so_venda], preco="9.90"))
 
     assert Decimal(d["preco"]) == Decimal("9.90")
 
@@ -227,8 +227,8 @@ INVALIDOS = [
 
 
 @pytest.mark.parametrize("montar", INVALIDOS)
-def test_payload_invalido_da_422(client, admin_headers, marmita_pronta, alimento_arroz, montar):
-    r = client.post(URL, json=montar(marmita_pronta, alimento_arroz), headers=admin_headers)
+def test_payload_invalido_da_422(client, admin_headers, marmita_pronta, alimento_so_venda, montar):
+    r = client.post(URL, json=montar(marmita_pronta, alimento_so_venda), headers=admin_headers)
 
     assert r.status_code == 422, r.text
 
@@ -270,11 +270,11 @@ def test_aviso_de_marmita_personalizavel(client, admin_headers, marmita_pronta, 
     assert complexo["possui_marmita_personalizavel"] is True
 
 
-def test_aviso_de_item_inativo_apos_entrar_no_combo(client, db, admin_headers, marmita_pronta, alimento_arroz):
-    criado = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_arroz]))
+def test_aviso_de_item_inativo_apos_entrar_no_combo(client, db, admin_headers, marmita_pronta, alimento_so_venda):
+    criado = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_so_venda]))
     assert criado["possui_item_inativo"] is False
 
-    alimento_arroz.is_active = False
+    alimento_so_venda.is_active = False
     db.flush()
 
     r = client.get(f"{URL}/{criado['id']}", headers=admin_headers)
@@ -380,10 +380,10 @@ def test_listar_paginacao_invalida_da_422(client, admin_headers, query):
 # ── atualizar ────────────────────────────────────────────────────────
 
 def test_atualizar_substitui_campos_e_itens(
-    client, admin_headers, marmita_pronta, marmita_personalizavel, alimento_arroz, alimento_feijao
+    client, admin_headers, marmita_pronta, marmita_personalizavel, alimento_so_venda, alimento_bebida
 ):
-    criado = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_arroz]))
-    novo = _combo([marmita_personalizavel], [alimento_feijao], nome="Combo Novo", preco="39.90")
+    criado = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_so_venda]))
+    novo = _combo([marmita_personalizavel], [alimento_bebida], nome="Combo Novo", preco="39.90")
     novo["itens_alimento"][0]["quantidade"] = 2
 
     r = client.put(f"{URL}/{criado['id']}", json=novo, headers=admin_headers)
@@ -394,11 +394,11 @@ def test_atualizar_substitui_campos_e_itens(
     assert d["nome"] == "Combo Novo"
     assert Decimal(d["preco"]) == Decimal("39.90")
     assert [i["marmita_nome"] for i in d["itens_marmita"]] == ["Marmita Personalizável"]
-    assert [(i["alimento_nome"], i["quantidade"]) for i in d["itens_alimento"]] == [("Feijão", 2)]
+    assert [(i["alimento_nome"], i["quantidade"]) for i in d["itens_alimento"]] == [("Suco de laranja", 2)]
 
 
-def test_atualizar_removendo_todos_os_itens_de_um_tipo(client, admin_headers, marmita_pronta, alimento_arroz):
-    criado = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_arroz]))
+def test_atualizar_removendo_todos_os_itens_de_um_tipo(client, admin_headers, marmita_pronta, alimento_so_venda):
+    criado = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_so_venda]))
 
     r = client.put(f"{URL}/{criado['id']}", json=_combo([marmita_pronta]), headers=admin_headers)
 
@@ -408,10 +408,10 @@ def test_atualizar_removendo_todos_os_itens_de_um_tipo(client, admin_headers, ma
 
 
 def test_atualizar_com_os_mesmos_itens_nao_viola_unicidade(
-    client, admin_headers, marmita_pronta, alimento_arroz
+    client, admin_headers, marmita_pronta, alimento_so_venda
 ):
     """Regressão: o service limpa e recria os filhos; INSERT antes de DELETE quebraria a UNIQUE."""
-    payload = _combo([marmita_pronta], [alimento_arroz])
+    payload = _combo([marmita_pronta], [alimento_so_venda])
     criado = _criar(client, admin_headers, payload)
 
     r = client.put(f"{URL}/{criado['id']}", json=payload, headers=admin_headers)
@@ -484,13 +484,13 @@ def test_excluir_combo(client, admin_headers, marmita_pronta):
     assert client.get(f"{URL}/{criado['id']}", headers=admin_headers).status_code == 404
 
 
-def test_excluir_combo_preserva_marmita_e_alimento(client, admin_headers, marmita_pronta, alimento_arroz):
-    criado = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_arroz]))
+def test_excluir_combo_preserva_marmita_e_alimento(client, admin_headers, marmita_pronta, alimento_so_venda):
+    criado = _criar(client, admin_headers, _combo([marmita_pronta], [alimento_so_venda]))
 
     assert client.delete(f"{URL}/{criado['id']}", headers=admin_headers).status_code == 204
 
     # ambos continuam existindo e podem compor outro combo
-    _criar(client, admin_headers, _combo([marmita_pronta], [alimento_arroz], nome="Combo Novo"))
+    _criar(client, admin_headers, _combo([marmita_pronta], [alimento_so_venda], nome="Combo Novo"))
 
 
 def test_excluir_inexistente_da_404(client, admin_headers):

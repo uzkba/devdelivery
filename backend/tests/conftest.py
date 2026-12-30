@@ -495,11 +495,6 @@ def cat_composicao_2(db, restaurante):
     
     
 @pytest.fixture()
-def cat_composicao_inativa(db, restaurante):
-    return _nova_categoria(db, restaurante, "Categoria Inativa", is_active=False)
-    
-    
-@pytest.fixture()
 def cat_venda(db, restaurante):
     return _nova_categoria(db, restaurante, "Pratos do dia", tipo="venda")
     
