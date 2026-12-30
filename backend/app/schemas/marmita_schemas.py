@@ -116,6 +116,7 @@ class MarmitaResumoOut(_Out):
     imagem_url: str | None = Field(default=None, validation_alias="image_url")
     serve_hoje: bool = Field(validation_alias="serves_today")
     esgotado_hoje: bool = Field(validation_alias="sold_out_today")
+    pedidos_30d: int = 0
 
 
 class MarmitaOut(MarmitaResumoOut):

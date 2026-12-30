@@ -32,6 +32,7 @@ class ComposicaoItemOut(BaseModel):
     nome: str
     descricao: str | None = None
     quantidade: int
+    vegetariano: bool
 
 
 class OpcaoOut(BaseModel):
@@ -39,6 +40,7 @@ class OpcaoOut(BaseModel):
     nome: str
     descricao: str | None = None
     imagem_url: str | None = None
+    vegetariano: bool
 
 
 class CategoriaEscolhaOut(BaseModel):
@@ -69,6 +71,7 @@ class ComboItemAlimentoOut(BaseModel):
     alimento_id: uuid.UUID
     nome: str
     quantidade: int
+    vegetariano: bool
 
 
 class ComboDetalheOut(_DetalheBase):
@@ -103,3 +106,4 @@ class ProdutoDetalheOut(_DetalheBase):
     tempo_preparo_minutos: int | None = None
     nutricao: NutricaoOut | None = None
     componentes: list[ComponenteOut]
+    vegetariano: bool

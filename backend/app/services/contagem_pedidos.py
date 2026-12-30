@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.tempo import FUSO_LOCAL
+from app.core.tempo import FUSO_LOCAL, hoje_local
 from app.model.models import Order, OrderItem, OrderStatus
 
 STATUS_IGNORADOS = ("CANCELADO", "RECUSADO")
@@ -49,3 +49,11 @@ def contagem_ultimos_dias(
             continue
         contagem[chave] = contagem.get(chave, 0) + total
     return contagem
+
+
+def anotar_pedidos_30d(db: Session, restaurant_id: uuid.UUID, tipo: str, itens: list) -> list:
+    """tipo: "marmita" | "combo" | "produto"."""
+    contagem = contagem_ultimos_dias(db, restaurant_id, hoje_local())
+    for item in itens:
+        item.pedidos_30d = contagem.get((tipo, item.id), 0)
+    return itens

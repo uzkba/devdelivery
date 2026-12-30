@@ -136,6 +136,7 @@ def _produto(alimento: Food) -> dict:
         "preco": alimento.standalone_price,
         "imagem_url": alimento.image_url,
         "destaque": alimento.is_featured,
+        "vegetariano": alimento.is_vegetarian,
     }
 
 
@@ -184,6 +185,7 @@ def _card(tipo: str, item: dict) -> dict:
         "nome": item["nome"],
         "preco": item["preco"],
         "imagem_url": item["imagem_url"],
+        "vegetariano": item.get("vegetariano"),
     }
 
 

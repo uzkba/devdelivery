@@ -14,12 +14,18 @@ from app.schemas.marmita_schemas import (
     MarmitaOut,
 )
 from app.services import marmita_service as service, disponibilidade_service as disponibilidade, imagem_service
+from app.services.contagem_pedidos import anotar_pedidos_30d
 
 
 router = APIRouter(prefix="/admin/marmitas", tags=["Admin - Marmitas"])
 
 require_admin = require_permission(Permissao.CATALOGO_GERENCIAR)
 require_leitura = require_permission(Permissao.CATALOGO_LER)
+
+
+def _saida(db: Session, marmita: MealBox):
+    disponibilidade.anotar_um(db, marmita)
+    return anotar_pedidos_30d(db, marmita.restaurant_id, "marmita", [marmita])[0]
 
 
 @router.post("", response_model=MarmitaOut, status_code=status.HTTP_201_CREATED)
@@ -29,7 +35,7 @@ def criar_marmita(
     admin: AuthenticatedUser = Depends(require_admin),
 ):
     marmita = service.create_meal_box(db, admin.restaurant_id, payload)
-    return disponibilidade.anotar_um(db, marmita)
+    return _saida(db, marmita)
 
 
 @router.get("", response_model=MarmitaListOut)
@@ -52,6 +58,7 @@ def listar_marmitas(
         offset=deslocamento,
     )
     disponibilidade.anotar_estado_hoje(db, MealBox, items)
+    anotar_pedidos_30d(db, usuario.restaurant_id, "marmita", items)
     return {"itens": items, "total": total}
 
 
@@ -62,7 +69,7 @@ def buscar_marmita(
     admin: AuthenticatedUser = Depends(require_admin),
 ):
     marmita = service.get_meal_box(db, admin.restaurant_id, marmita_id)
-    return disponibilidade.anotar_um(db, marmita)
+    return _saida(db, marmita)
 
 
 @router.put("/{marmita_id}", response_model=MarmitaOut)
@@ -73,7 +80,7 @@ def atualizar_marmita(
     admin: AuthenticatedUser = Depends(require_admin),
 ):
     marmita = service.update_meal_box(db, admin.restaurant_id, marmita_id, payload)
-    return disponibilidade.anotar_um(db, marmita)
+    return _saida(db, marmita)
 
 
 @router.patch("/{marmita_id}/ativo", response_model=MarmitaOut)
@@ -84,7 +91,7 @@ def alternar_marmita_ativa(
     admin: AuthenticatedUser = Depends(require_admin),
 ):
     marmita = service.set_meal_box_active(db, admin.restaurant_id, marmita_id, payload.ativo)
-    return disponibilidade.anotar_um(db, marmita)
+    return _saida(db, marmita)
 
 
 @router.delete("/{marmita_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -110,7 +117,7 @@ def enviar_imagem_marmita(
 ):
     marmita = service.get_meal_box(db, admin.restaurant_id, marmita_id)
     imagem_service.salvar_imagem(db, marmita, "marmitas", arquivo, armazenamento)
-    return disponibilidade.anotar_um(db, marmita)
+    return _saida(db, marmita)
 
 
 @router.delete("/{marmita_id}/imagem", response_model=MarmitaOut)
@@ -122,4 +129,4 @@ def remover_imagem_marmita(
 ):
     marmita = service.get_meal_box(db, admin.restaurant_id, marmita_id)
     imagem_service.remover_imagem(db, marmita, armazenamento)
-    return disponibilidade.anotar_um(db, marmita)
+    return _saida(db, marmita)

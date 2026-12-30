@@ -77,6 +77,7 @@ class ComboResumoOut(_Out):
     possui_item_inativo: bool = Field(validation_alias="has_inactive_items")
     serve_hoje: bool = Field(validation_alias="serves_today")
     esgotado_hoje: bool = Field(validation_alias="sold_out_today")
+    pedidos_30d: int = 0
 
 
 class ComboOut(ComboResumoOut):
