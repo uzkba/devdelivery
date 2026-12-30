@@ -114,7 +114,7 @@ export function AdminLayout() {
                                 <Utensils className="size-6" />
                             </div>
                             <div className="min-w-0 flex-1">
-                                <small className="block text-xs capitalize text-texto-suave">
+                                <small className="block text-xs first-letter:uppercase text-texto-suave">
                                     {data}
                                 </small>
                                 <b className="block truncate font-display text-lg font-extrabold">

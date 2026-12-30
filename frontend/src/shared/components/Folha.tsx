@@ -13,10 +13,16 @@ type Props = {
 
 export function Folha({ aberta, aoFechar, titulo, children, rodape }: Props) {
     const painel = useRef<HTMLDivElement>(null);
+    const aoFecharRef = useRef(aoFechar);
+
+    useEffect(() => {
+        aoFecharRef.current = aoFechar;
+    });
 
     useEffect(() => {
         if (!aberta) return;
-        const aoTeclar = (e: KeyboardEvent) => e.key === "Escape" && aoFechar();
+        const aoTeclar = (e: KeyboardEvent) =>
+            e.key === "Escape" && aoFecharRef.current();
         document.addEventListener("keydown", aoTeclar);
         const overflowAnterior = document.body.style.overflow;
         document.body.style.overflow = "hidden";
@@ -25,7 +31,7 @@ export function Folha({ aberta, aoFechar, titulo, children, rodape }: Props) {
             document.removeEventListener("keydown", aoTeclar);
             document.body.style.overflow = overflowAnterior;
         };
-    }, [aberta, aoFechar]);
+    }, [aberta]);
 
     if (!aberta) return null;
 
