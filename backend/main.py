@@ -24,6 +24,7 @@ from app.routers import (
     caixa_route,
     equipe_route,
     entregador_route,
+    produto_route,
 )
 
 app = FastAPI(
@@ -55,6 +56,7 @@ app.include_router(endereco_route.me_router)
 app.include_router(endereco_route.router)
 app.include_router(categoria_alimento_route.router)
 app.include_router(alimento_route.router)
+app.include_router(produto_route.router)
 app.include_router(pedido_route.router)
 app.include_router(relatorio_route.router)
 app.include_router(restaurante_publico_route.router)

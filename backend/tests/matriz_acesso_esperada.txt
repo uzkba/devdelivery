@@ -50,6 +50,7 @@ POST    /alimentos                                                     admin    
 DELETE  /alimentos/{alimento_id}                                       admin    so admin
 GET     /alimentos/{alimento_id}                                       admin    so admin
 PUT     /alimentos/{alimento_id}                                       admin    so admin
+PATCH   /alimentos/{alimento_id}/ativo                                 admin    so admin
 DELETE  /alimentos/{alimento_id}/imagem                                admin    so admin
 POST    /alimentos/{alimento_id}/imagem                                admin    so admin
 GET     /alimentos/{alvo_id}/disponibilidade                           admin    so admin
@@ -108,6 +109,19 @@ POST    /pedidos/{pedido_id}/preparo                                   admin    
 POST    /pedidos/{pedido_id}/pronto                                    admin    admin,atendente
 POST    /pedidos/{pedido_id}/recusar                                   admin    admin,atendente
 POST    /pedidos/{pedido_id}/retirado                                  admin    admin,atendente
+GET     /produtos                                                      admin    admin,atendente,caixa
+POST    /produtos                                                      admin    so admin
+GET     /produtos/{alvo_id}/disponibilidade                            admin    so admin
+PUT     /produtos/{alvo_id}/disponibilidade                            admin    so admin
+DELETE  /produtos/{alvo_id}/disponibilidade/excecoes/{data}            admin    so admin
+PUT     /produtos/{alvo_id}/disponibilidade/excecoes/{data}            admin    so admin
+PATCH   /produtos/{alvo_id}/esgotado                                   admin    admin,atendente
+DELETE  /produtos/{produto_id}                                         admin    so admin
+GET     /produtos/{produto_id}                                         admin    so admin
+PUT     /produtos/{produto_id}                                         admin    so admin
+PATCH   /produtos/{produto_id}/ativo                                   admin    so admin
+DELETE  /produtos/{produto_id}/imagem                                  admin    so admin
+POST    /produtos/{produto_id}/imagem                                  admin    so admin
 GET     /relatorios/horarios-de-pico                                   admin    admin,caixa
 GET     /relatorios/itens-campeoes                                     admin    admin,caixa
 GET     /relatorios/pedidos                                            admin    admin,caixa

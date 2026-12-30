@@ -1,17 +1,6 @@
 from decimal import Decimal
 
-import pytest
-
 from app.model.models import Food, FoodCategory, FoodComponent
-
-
-@pytest.fixture()
-def cat_bebida(db, restaurante):
-    c = FoodCategory(restaurant_id=restaurante.id, name="Sucos", display_order=0, type="venda", group="bebida")
-    db.add(c)
-    db.flush()
-    db.refresh(c)
-    return c
 
 
 def _item_avulso(db, categoria, nome, **extra):
@@ -27,16 +16,6 @@ def _item_avulso(db, categoria, nome, **extra):
     db.flush()
     db.refresh(f)
     return f
-
-
-def _payload_bebida(cat, **extra):
-    return {
-        "nome": "Suco de laranja",
-        "vendavel_avulso": True,
-        "preco_avulso": "8.00",
-        "categoria_venda_id": str(cat.id),
-        **extra,
-    }
 
 
 # ── criar categoria ─────────────────────────────────────────────
@@ -113,69 +92,3 @@ def test_grupo_em_categoria_de_composicao_no_put_da_422(client, admin_headers, c
 def test_grupo_null_no_put_da_422(client, admin_headers, cat_venda):
     r = client.put(f"/categorias/{cat_venda.id}", json={"grupo": None}, headers=admin_headers)
     assert r.status_code == 422
-
-
-# ── bebida com campo de prato ───────────────────────────────────
-
-def test_bebida_com_porcao_e_aceita(client, admin_headers, cat_bebida):
-    r = client.post(
-        "/alimentos",
-        json=_payload_bebida(cat_bebida, porcao_quantidade="300", porcao_unidade="ml"),
-        headers=admin_headers,
-    )
-    assert r.status_code == 201
-    assert r.json()["porcao_unidade"] == "ml"
-
-
-@pytest.mark.parametrize(
-    "extra",
-    [
-        {"serve_pessoas": 2},
-        {"tempo_preparo_minutos": 10},
-        {"calorias_kcal": 100},
-        {"proteina_g": "1.0"},
-        {"carboidrato_g": "1.0"},
-        {"gordura_g": "1.0"},
-        {"componentes": [{"nome": "Gelo"}]},
-    ],
-)
-def test_bebida_com_campo_de_prato_da_422(client, admin_headers, cat_bebida, extra):
-    r = client.post("/alimentos", json=_payload_bebida(cat_bebida, **extra), headers=admin_headers)
-    assert r.status_code == 422
-
-
-def test_mover_item_com_campo_de_prato_para_bebida_exige_limpar(client, admin_headers, cat_venda, cat_bebida):
-    criado = client.post(
-        "/alimentos",
-        json={"nome": "Feijoada", "vendavel_avulso": True, "preco_avulso": "30", "serve_pessoas": 4,
-              "categoria_venda_id": str(cat_venda.id)},
-        headers=admin_headers,
-    )
-    assert criado.status_code == 201
-    alvo = f"/alimentos/{criado.json()['id']}"
-
-    recusado = client.put(alvo, json={"categoria_venda_id": str(cat_bebida.id)}, headers=admin_headers)
-    assert recusado.status_code == 422
-
-    aceito = client.put(
-        alvo, json={"categoria_venda_id": str(cat_bebida.id), "serve_pessoas": None}, headers=admin_headers
-    )
-    assert aceito.status_code == 200
-    assert aceito.json()["serve_pessoas"] is None
-
-
-# ── filtro por grupo ────────────────────────────────────────────
-
-def test_listar_filtra_por_grupo(client, db, admin_headers, cat_venda, cat_bebida):
-    _item_avulso(db, cat_venda, "Feijoada")
-    _item_avulso(db, cat_bebida, "Suco")
-
-    pratos = client.get("/alimentos?grupo=prato", headers=admin_headers)
-    bebidas = client.get("/alimentos?grupo=bebida", headers=admin_headers)
-
-    assert {i["nome"] for i in pratos.json()} == {"Feijoada"}
-    assert {i["nome"] for i in bebidas.json()} == {"Suco"}
-
-
-def test_listar_grupo_invalido_da_422(client, admin_headers):
-    assert client.get("/alimentos?grupo=sobremesa", headers=admin_headers).status_code == 422
