@@ -62,12 +62,14 @@ def _categorias_para_escolha(
             "categoria_id": c.food_category_id,
             "nome": c.food_category.name,
             "quantidade_exigida": c.required_quantity,
+            "opcional": c.is_optional,
             "opcoes": [
                 {
                     "alimento_id": f.id,
                     "nome": f.name,
                     "descricao": f.description,
                     "imagem_url": f.image_url,
+                    "vegetariano": f.is_vegetarian,
                 }
                 for f in por_categoria.get(c.food_category_id, [])
             ],
@@ -92,7 +94,9 @@ def detalhar_marmita(
 
     pronta = caixa.kind == MealBoxKind.READY
     categorias = [] if pronta else _categorias_para_escolha(db, restaurant_id, caixa, hoje)
-    sem_opcoes = any(c["quantidade_exigida"] > 0 and not c["opcoes"] for c in categorias)
+    sem_opcoes = any(
+        c["quantidade_exigida"] > 0 and not c["opcional"] and not c["opcoes"] for c in categorias
+    )
 
     return {
         "id": caixa.id,
@@ -113,6 +117,7 @@ def detalhar_marmita(
                 "nome": i.food.name,
                 "descricao": i.food.description,
                 "quantidade": i.fixed_quantity,
+                "vegetariano": i.food.is_vegetarian,
             }
             for i in caixa.composition
         ]
@@ -158,7 +163,12 @@ def detalhar_combo(
             for i in combo.meal_box_items
         ],
         "itens_alimento": [
-            {"alimento_id": i.food_id, "nome": i.food.name, "quantidade": i.quantity}
+            {
+                "alimento_id": i.food_id,
+                "nome": i.food.name,
+                "quantidade": i.quantity,
+                "vegetariano": i.food.is_vegetarian,
+            }
             for i in combo.food_items
         ],
         **_disponibilidade(
@@ -200,6 +210,7 @@ def detalhar_produto(
         "imagem_url": alimento.image_url,
         "grupo": categoria.group,
         "categoria": {"id": categoria.id, "nome": categoria.name},
+        "vegetariano": alimento.is_vegetarian,
         "serve_pessoas": alimento.serves_people,
         "porcao": (
             {"quantidade": alimento.portion_amount, "unidade": alimento.portion_unit}

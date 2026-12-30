@@ -42,11 +42,6 @@ def _validate_refs(db: Session, restaurant_id: uuid.UUID, payload: MarmitaIn) ->
                 + ", ".join(sale_only)
                 + "."
             )
-        inactive = [c.name for c in found if not c.is_active]
-        if inactive:
-            raise _unprocessable(
-                "Categorias inativas não podem compor marmita: " + ", ".join(inactive) + "."
-            )
     else:
         ids = {c.alimento_id for c in payload.composicao}
         found_foods = db.scalars(
@@ -93,6 +88,7 @@ def _apply_children(box: MealBox, payload: MarmitaIn) -> None:
             MealBoxCategory(
                 food_category_id=c.categoria_alimento_id,
                 required_quantity=c.quantidade_exigida,
+                is_optional=c.opcional,
                 position=pos,
             )
             for pos, c in enumerate(payload.categorias)

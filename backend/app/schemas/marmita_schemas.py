@@ -22,7 +22,8 @@ Preco = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2)]
 # ---------------------------- entrada ----------------------------
 class MarmitaCategoriaIn(BaseModel):
     categoria_alimento_id: uuid.UUID
-    quantidade_exigida: int = Field(ge=0, le=50)  # zero e permitido
+    quantidade_exigida: int = Field(ge=0, le=50)
+    opcional: bool = False
 
 
 class MarmitaComposicaoIn(BaseModel):
@@ -39,7 +40,6 @@ class MarmitaIn(BaseModel):
     ativo: bool = True
     destaque: bool = False
 
-    # informacao nutricional opcional
     calorias_kcal: int | None = Field(default=None, ge=0, le=10000)
     proteina_g: Decimal | None = Field(default=None, ge=0, max_digits=6, decimal_places=1)
     carboidrato_g: Decimal | None = Field(default=None, ge=0, max_digits=6, decimal_places=1)
@@ -62,11 +62,13 @@ class MarmitaIn(BaseModel):
             ids = [c.categoria_alimento_id for c in self.categorias]
             if len(ids) != len(set(ids)):
                 raise ValueError("Categoria repetida na marmita.")
-            if sum(c.quantidade_exigida for c in self.categorias) == 0:
+            if any(c.opcional and c.quantidade_exigida == 0 for c in self.categorias):
+                raise ValueError("Categoria opcional precisa de quantidade maior que zero.")
+            if not any(not c.opcional and c.quantidade_exigida >= 1 for c in self.categorias):
                 raise ValueError(
-                    "Ao menos uma categoria deve ter quantidade maior que zero."
+                    "Ao menos uma categoria obrigatória deve ter quantidade maior que zero."
                 )
-        else:  # PRONTA
+        else:
             if self.categorias:
                 raise ValueError(
                     "Marmita pronta não usa categorias; informe a composição fixa."
@@ -94,6 +96,7 @@ class MarmitaCategoriaOut(_Out):
     categoria_alimento_id: uuid.UUID = Field(validation_alias="food_category_id")
     categoria_nome: str = Field(validation_alias="food_category_name")
     quantidade_exigida: int = Field(validation_alias="required_quantity")
+    opcional: bool = Field(validation_alias="is_optional")
 
 
 class MarmitaComposicaoOut(_Out):
@@ -113,6 +116,7 @@ class MarmitaResumoOut(_Out):
     imagem_url: str | None = Field(default=None, validation_alias="image_url")
     serve_hoje: bool = Field(validation_alias="serves_today")
     esgotado_hoje: bool = Field(validation_alias="sold_out_today")
+    pedidos_30d: int = 0
 
 
 class MarmitaOut(MarmitaResumoOut):

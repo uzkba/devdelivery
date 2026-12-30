@@ -266,7 +266,7 @@ def test_pronta_com_alimento_invalido_da_422(client, request, admin_headers, fix
     assert r.status_code == 422, r.text
 
 
-@pytest.mark.parametrize("fixture_categoria", ["cat_venda", "cat_composicao_inativa", "cat_composicao_b"])
+@pytest.mark.parametrize("fixture_categoria", ["cat_venda", "cat_composicao_b"])
 def test_personalizavel_com_categoria_invalida_da_422(client, request, admin_headers, fixture_categoria):
     categoria = request.getfixturevalue(fixture_categoria)
 

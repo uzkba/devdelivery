@@ -29,12 +29,12 @@ def criar_categoria(
 
 @router.get("", response_model=list[CategoriaAlimentoResponse])
 def listar_categorias(
-    apenas_ativas: bool = Query(False, description="Se true, retorna apenas categorias ativas"),
     tipo: Optional[Literal["composicao", "venda"]] = Query(None, description="Filtra pelo tipo da categoria"),
+    grupo: Optional[Literal["prato", "bebida"]] = Query(None, description="Filtra pelo grupo (venda)"),
     db: Session = Depends(get_db),
     current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_LER)),
 ):
-    return service.listar_categorias(db, current_user.restaurant_id, apenas_ativas=apenas_ativas, tipo=tipo)
+    return service.listar_categorias(db, current_user.restaurant_id, tipo=tipo, grupo=grupo)
 
 
 @router.get("/{categoria_id}", response_model=CategoriaAlimentoResponse)
@@ -56,10 +56,11 @@ def atualizar_categoria(
     return service.atualizar_categoria(db, current_user.restaurant_id, categoria_id, dados)
 
 
-@router.delete("/{categoria_id}", response_model=CategoriaAlimentoResponse)
+@router.delete("/{categoria_id}", status_code=status.HTTP_204_NO_CONTENT)
 def remover_categoria(
     categoria_id: uuid.UUID,
+    mover_para: Optional[uuid.UUID] = Query(None, description="Categoria da mesma seção que recebe os itens"),
     db: Session = Depends(get_db),
     current_user: AuthenticatedUser = Depends(require_permission(Permissao.CATALOGO_GERENCIAR)),
 ):
-    return service.remover_categoria(db, current_user.restaurant_id, categoria_id)
+    service.remover_categoria(db, current_user.restaurant_id, categoria_id, mover_para=mover_para)

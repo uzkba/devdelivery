@@ -48,6 +48,12 @@ def _validate_refs(db: Session, restaurant_id: uuid.UUID, payload: ComboIn) -> N
             raise _unprocessable(
                 "Alimentos inativos não podem entrar no combo: " + ", ".join(inactive) + "."
             )
+        ingredientes = [f.name for f in found_foods if not f.is_product]
+        if ingredientes:
+            nomes = ", ".join(f"'{n}'" for n in ingredientes)
+            raise _unprocessable(
+                f"Só pratos e bebidas entram no combo: {nomes} é alimento de composição."
+            )
 
 
 def _apply_fields(combo: Combo, payload: ComboIn) -> None:

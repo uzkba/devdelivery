@@ -73,13 +73,8 @@ def test_pedido_de_entrega_do_cadastro_ao_fechamento_do_caixa(
     )
     feijoada = _ok(
         client.post(
-            "/alimentos",
-            json={
-                "nome": "Feijoada",
-                "categoria_venda_id": pratos["id"],
-                "vendavel_avulso": True,
-                "preco_avulso": "32.90",
-            },
+            "/produtos",
+            json={"nome": "Feijoada", "categoria_id": pratos["id"], "preco": "32.90"},
             headers=admin_headers,
         ),
         201,

@@ -24,6 +24,7 @@ class EscolhaValidada:
     categoria: FoodCategory
     alimento: Food
     quantidade: int
+    opcional: bool = False
 
 
 @dataclass(frozen=True)
@@ -148,7 +149,11 @@ def _validar_configuracao(
         exigida = categoria_marmita.required_quantity
         nome = categoria_marmita.food_category_name
 
-        if total != exigida:
+        opcional = categoria_marmita.is_optional
+        fora = total > exigida if opcional else total != exigida
+        if fora:
+            if opcional:
+                raise _erro(f"Escolha no máximo {exigida} em '{nome}' (recebido: {total}).")
             if exigida == 0:
                 raise _erro(f"A categoria '{nome}' não recebe escolhas nesta marmita.")
             raise _erro(f"Escolha exatamente {exigida} em '{nome}' (recebido: {total}).")
@@ -158,7 +163,9 @@ def _validar_configuracao(
             if alimento.composition_category_id != categoria_marmita.food_category_id:
                 raise _erro(f"'{alimento.name}' não pertence à categoria '{nome}'.")
             escolhas.append(
-                EscolhaValidada(categoria_marmita.food_category, alimento, item.quantidade)
+                EscolhaValidada(
+                    categoria_marmita.food_category, alimento, item.quantidade, opcional
+                )
             )
 
     _garantir_alimentos_disponiveis(db, [e.alimento for e in escolhas], hoje)

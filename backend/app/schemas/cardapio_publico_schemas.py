@@ -35,6 +35,7 @@ class ProdutoCardOut(BaseModel):
     preco: Decimal
     imagem_url: str | None = None
     destaque: bool
+    vegetariano: bool
 
 
 class CategoriaSecaoOut(BaseModel):
@@ -54,6 +55,7 @@ class ItemVitrineOut(BaseModel):
     nome: str
     preco: Decimal
     imagem_url: str | None = None
+    vegetariano: bool | None = None
 
 
 class CardapioHomeOut(BaseModel):

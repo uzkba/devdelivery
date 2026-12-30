@@ -12,11 +12,16 @@ from app.schemas.autenticacao_schemas import AuthenticatedUser
 from app.schemas.combo_schemas import ComboIn, ComboListOut, ComboOut
 from app.schemas.marmita_schemas import AtivoIn
 from app.services import combo_service as service, disponibilidade_service as disponibilidade, imagem_service
+from app.services.contagem_pedidos import anotar_pedidos_30d
 
 router = APIRouter(prefix="/admin/combos", tags=["Admin - Combos"])
 
 require_admin = require_permission(Permissao.CATALOGO_GERENCIAR)
 require_leitura = require_permission(Permissao.CATALOGO_LER)
+
+def _saida(db: Session, combo: Combo):
+    disponibilidade.anotar_um(db, combo)
+    return anotar_pedidos_30d(db, combo.restaurant_id, "combo", [combo])[0]
 
 
 @router.post("", response_model=ComboOut, status_code=status.HTTP_201_CREATED)
@@ -26,7 +31,7 @@ def criar_combo(
     admin: AuthenticatedUser = Depends(require_admin),
 ):
     combo = service.create_combo(db, admin.restaurant_id, payload)
-    return disponibilidade.anotar_um(db, combo)
+    return _saida(db, combo)
 
 
 @router.get("", response_model=ComboListOut)
@@ -47,6 +52,7 @@ def listar_combos(
         offset=deslocamento,
     )
     disponibilidade.anotar_estado_hoje(db, Combo, items)
+    anotar_pedidos_30d(db, usuario.restaurant_id, "combo", items)
     return {"itens": items, "total": total}
 
 
@@ -57,7 +63,7 @@ def buscar_combo(
     admin: AuthenticatedUser = Depends(require_admin),
 ):
     combo = service.get_combo(db, admin.restaurant_id, combo_id)
-    return disponibilidade.anotar_um(db, combo)
+    return _saida(db, combo)
 
 
 @router.put("/{combo_id}", response_model=ComboOut)
@@ -68,7 +74,7 @@ def atualizar_combo(
     admin: AuthenticatedUser = Depends(require_admin),
 ):
     combo = service.update_combo(db, admin.restaurant_id, combo_id, payload)
-    return disponibilidade.anotar_um(db, combo)
+    return _saida(db, combo)
 
 
 @router.patch("/{combo_id}/ativo", response_model=ComboOut)
@@ -79,7 +85,7 @@ def alternar_combo_ativo(
     admin: AuthenticatedUser = Depends(require_admin),
 ):
     combo = service.set_combo_active(db, admin.restaurant_id, combo_id, payload.ativo)
-    return disponibilidade.anotar_um(db, combo)
+    return _saida(db, combo)
 
 
 @router.delete("/{combo_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -105,7 +111,7 @@ def enviar_imagem_combo(
 ):
     combo = service.get_combo(db, admin.restaurant_id, combo_id)
     imagem_service.salvar_imagem(db, combo, "combos", arquivo, armazenamento)
-    return disponibilidade.anotar_um(db, combo)
+    return _saida(db, combo)
 
 
 @router.delete("/{combo_id}/imagem", response_model=ComboOut)
@@ -117,4 +123,4 @@ def remover_imagem_combo(
 ):
     combo = service.get_combo(db, admin.restaurant_id, combo_id)
     imagem_service.remover_imagem(db, combo, armazenamento)
-    return disponibilidade.anotar_um(db, combo)
+    return _saida(db, combo)

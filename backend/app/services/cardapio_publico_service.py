@@ -1,9 +1,9 @@
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.tempo import hoje_local
@@ -18,14 +18,13 @@ from app.model.models import (
     OrderStatus,
 )
 from app.services import disponibilidade_service as disponibilidade
+from app.services.contagem_pedidos import contagem_ultimos_dias
 
 _CENTAVOS = Decimal("0.01")
 GRUPOS = ("prato", "bebida")
 
 FUSO_LOCAL = ZoneInfo("America/Sao_Paulo")
-DIAS_MAIS_PEDIDOS = 30
 LIMITE_MAIS_PEDIDOS = 5
-STATUS_IGNORADOS = ("CANCELADO", "RECUSADO")
 
 
 def preco_referencia_combo(combo: Combo) -> Decimal | None:
@@ -114,7 +113,6 @@ def _combos(db: Session, restaurant_id: uuid.UUID, hoje: date) -> list[dict]:
         .where(Combo.restaurant_id == restaurant_id, Combo.is_active.is_(True))
         .order_by(Combo.name)
     ).all()
-    # componente inativo, esgotado ou fora do dia derruba o combo (igual ao pedido)
     combos = com_componentes_disponiveis(db, list(combos), hoje)
     return [
         {
@@ -138,11 +136,11 @@ def _produto(alimento: Food) -> dict:
         "preco": alimento.standalone_price,
         "imagem_url": alimento.image_url,
         "destaque": alimento.is_featured,
+        "vegetariano": alimento.is_vegetarian,
     }
 
 
 def _secoes(db: Session, restaurant_id: uuid.UUID, hoje: date) -> list[dict]:
-    # join com ON explicito: Food tem 3 FKs para FoodCategory
     linhas = db.execute(
         select(Food, FoodCategory)
         .join(FoodCategory, Food.sale_category_id == FoodCategory.id)
@@ -167,7 +165,6 @@ def _secoes(db: Session, restaurant_id: uuid.UUID, hoje: date) -> list[dict]:
         )
         secao["itens"].append(_produto(alimento))
 
-    # categoria e secao vazias nem chegam a ser criadas
     return [
         {"grupo": grupo, "categorias": list(categorias.values())}
         for grupo, categorias in por_grupo.items()
@@ -188,50 +185,12 @@ def _card(tipo: str, item: dict) -> dict:
         "nome": item["nome"],
         "preco": item["preco"],
         "imagem_url": item["imagem_url"],
+        "vegetariano": item.get("vegetariano"),
     }
 
 
 def _destaques(itens: list[tuple[str, dict]]) -> list[dict]:
     return [_card(tipo, item) for tipo, item in itens if item["destaque"]]
-
-
-def _inicio_da_janela(hoje: date) -> datetime:
-    """Meia-noite local de (hoje - 30 dias), em UTC sem fuso, como order_datetime."""
-    inicio_local = datetime.combine(
-        hoje - timedelta(days=DIAS_MAIS_PEDIDOS), time.min, tzinfo=FUSO_LOCAL
-    )
-    return inicio_local.astimezone(timezone.utc).replace(tzinfo=None)
-
-
-def _contagem_ultimos_dias(
-    db: Session, restaurant_id: uuid.UUID, hoje: date
-) -> dict[tuple[str, uuid.UUID], int]:
-    """Linhas de pedido_item por item nos ultimos 30 dias, sem pedidos cancelados."""
-    linhas = db.execute(
-        select(OrderItem.food_id, OrderItem.meal_box_id, OrderItem.combo_id, func.count())
-        .select_from(OrderItem)
-        .join(Order, OrderItem.order_id == Order.id)
-        .join(OrderStatus, Order.status_id == OrderStatus.id)
-        .where(
-            Order.restaurant_id == restaurant_id,
-            Order.order_datetime >= _inicio_da_janela(hoje),
-            OrderStatus.code.not_in(STATUS_IGNORADOS),
-        )
-        .group_by(OrderItem.food_id, OrderItem.meal_box_id, OrderItem.combo_id)
-    ).all()
-
-    contagem: dict[tuple[str, uuid.UUID], int] = {}
-    for food_id, meal_box_id, combo_id, total in linhas:
-        if food_id is not None:
-            chave = ("produto", food_id)
-        elif meal_box_id is not None:
-            chave = ("marmita", meal_box_id)
-        elif combo_id is not None:
-            chave = ("combo", combo_id)
-        else:
-            continue
-        contagem[chave] = contagem.get(chave, 0) + total
-    return contagem
 
 
 def _mais_pedidos(
@@ -257,7 +216,7 @@ def montar_home(db: Session, restaurant_id: uuid.UUID, hoje: date | None = None)
 
     produtos = [i for s in secoes for c in s["categorias"] for i in c["itens"]]
     itens = _itens_vitrine(marmitas, combos, produtos)
-    contagem = _contagem_ultimos_dias(db, restaurant_id, hoje)
+    contagem = contagem_ultimos_dias(db, restaurant_id, hoje)
 
     return {
         "destaques": _destaques(itens),

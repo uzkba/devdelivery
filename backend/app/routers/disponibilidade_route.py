@@ -13,8 +13,7 @@ from app.schemas.disponibilidade_schemas import (
     ExcecaoIn,
     RegraIn,
 )
-from app.services import alimento_service, combo_service, marmita_service
-from app.services import disponibilidade_service as service
+from app.services import alimento_service, combo_service, marmita_service, produto_service, disponibilidade_service as service
 from app.core.permissoes import Permissao
 
 require_admin = require_permission(Permissao.CATALOGO_GERENCIAR)
@@ -89,8 +88,14 @@ routers = [
     _criar_router(
         "/alimentos",
         "Alimentos",
-        # get_alimento_por_id recebe (db, alimento_id, restaurant_id): ordem diferente
         lambda db, restaurant_id, alvo_id: alimento_service.get_alimento_por_id(
+            db, alvo_id, restaurant_id
+        ),
+    ),
+    _criar_router(
+        "/produtos",
+        "Produtos",
+        lambda db, restaurant_id, alvo_id: produto_service.get_produto_por_id(
             db, alvo_id, restaurant_id
         ),
     ),

@@ -1,2 +1,4 @@
-1 de 128 rotas sem nenhuma chamada com sucesso nos testes
-POST    /auth/token/admin
+3 de 142 rotas sem nenhuma chamada com sucesso nos testes
+GET     /produtos/{produto_id}
+DELETE  /produtos/{produto_id}/imagem
+POST    /produtos/{produto_id}/imagem
