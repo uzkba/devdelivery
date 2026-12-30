@@ -49,7 +49,6 @@ class CategoriaAlimentoUpdate(BaseModel):
     nome: Optional[str] = Field(None, min_length=1, max_length=60)
     descricao: Optional[str] = None
     ordem_exibicao: Optional[int] = Field(None, ge=0)
-    ativo: Optional[bool] = None
     grupo: Optional[Literal["prato", "bebida"]] = None
 
     @field_validator("nome")
@@ -78,6 +77,9 @@ class CategoriaAlimentoResponse(BaseModel):
     ativo: bool = Field(..., validation_alias="is_active")
     tipo: str = Field(..., validation_alias="type")
     grupo: Optional[str] = Field(None, validation_alias="group")
+    secao: Literal["composicao", "prato", "bebida"]
+    quantidade_itens: int = 0
+    quantidade_marmitas: int = 0
     model_config = {"from_attributes": True, "populate_by_name": True}
 
 

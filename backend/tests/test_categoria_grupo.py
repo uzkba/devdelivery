@@ -3,7 +3,6 @@ from decimal import Decimal
 import pytest
 
 from app.model.models import Food, FoodCategory, FoodComponent
-from app.services.categoria_alimento_service import criar_categorias_iniciais
 
 
 @pytest.fixture()
@@ -180,37 +179,3 @@ def test_listar_filtra_por_grupo(client, db, admin_headers, cat_venda, cat_bebid
 
 def test_listar_grupo_invalido_da_422(client, admin_headers):
     assert client.get("/alimentos?grupo=sobremesa", headers=admin_headers).status_code == 422
-
-
-# ── categorias iniciais ─────────────────────────────────────────
-
-def test_categorias_iniciais_sao_criadas(db, restaurante):
-    criadas = criar_categorias_iniciais(db, restaurante.id)
-
-    assert {(c.name, c.type, c.group) for c in criadas} == {
-        ("Pratos", "venda", "prato"),
-        ("Sobremesas", "venda", "prato"),
-        ("Bebidas", "venda", "bebida"),
-    }
-
-
-def test_categorias_iniciais_sao_idempotentes(db, restaurante):
-    criar_categorias_iniciais(db, restaurante.id)
-
-    assert criar_categorias_iniciais(db, restaurante.id) == []
-    assert db.query(FoodCategory).filter_by(restaurant_id=restaurante.id).count() == 3
-
-
-def test_categorias_iniciais_respeitam_nome_existente(db, restaurante):
-    db.add(FoodCategory(restaurant_id=restaurante.id, name="Bebidas", type="venda", group="bebida"))
-    db.flush()
-
-    criadas = criar_categorias_iniciais(db, restaurante.id)
-
-    assert {c.name for c in criadas} == {"Pratos", "Sobremesas"}
-
-
-def test_categorias_iniciais_nao_vazam_para_outro_restaurante(db, restaurante, outro_restaurante):
-    criar_categorias_iniciais(db, restaurante.id)
-
-    assert db.query(FoodCategory).filter_by(restaurant_id=outro_restaurante.id).count() == 0

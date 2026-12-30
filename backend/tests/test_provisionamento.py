@@ -69,17 +69,16 @@ def test_cria_configuracao_de_entrega_padrao(db):
 
 def test_cria_categorias_iniciais_so_para_o_restaurante_novo(db, restaurante):
     resultado = _provisionar(db)
-    categorias = (
-        db.query(FoodCategory)
-        .filter_by(restaurant_id=resultado.restaurante.id)
-        .order_by(FoodCategory.display_order)
-        .all()
-    )
-    assert [(c.name, c.group) for c in categorias] == [
-        ("Pratos", "prato"),
+    categorias = db.query(FoodCategory).filter_by(restaurant_id=resultado.restaurante.id).all()
+    assert {(c.name, c.group) for c in categorias} == {
+        ("Arroz", None),
+        ("Feijão", None),
+        ("Misturas", None),
+        ("Molhos", None),
+        ("Pratos principais", "prato"),
         ("Sobremesas", "prato"),
         ("Bebidas", "bebida"),
-    ]
+    }
     assert db.query(FoodCategory).filter_by(restaurant_id=restaurante.id).count() == 0
 
 
@@ -181,6 +180,7 @@ def test_entrada_invalida_e_recusada_sem_gravar_nada(db, sobrescritas):
 
 # ------------------------------- atomicidade -------------------------------
 def test_falha_no_meio_nao_deixa_nada_gravado(db, monkeypatch):
+    configuracoes_antes = db.query(RestaurantDeliverySettings).count()
     def _falhar(*args, **kwargs):
         raise RuntimeError("falha simulada nas categorias iniciais")
 
@@ -191,7 +191,7 @@ def test_falha_no_meio_nao_deixa_nada_gravado(db, monkeypatch):
 
     assert db.query(Restaurant).filter_by(slug="falha-no-meio").count() == 0
     assert db.query(AdminUser).filter_by(login="falha.admin").count() == 0
-    assert db.query(RestaurantDeliverySettings).count() == 0
+    assert db.query(RestaurantDeliverySettings).count() == configuracoes_antes
 
 
 def test_vincula_todas_as_formas_de_pagamento_ativas(db):

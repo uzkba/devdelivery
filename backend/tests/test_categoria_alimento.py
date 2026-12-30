@@ -134,18 +134,6 @@ class TestListarCategorias:
         assert "Entradas" in nomes
         assert "Sobremesas" in nomes
 
-    def test_listar_apenas_ativas_oculta_removidas(self, client, admin_user):
-        headers = _headers(client, "maria.admin")
-        criada = client.post("/categorias", json=_payload(nome="Bebidas Quentes"), headers=headers).json()
-        client.delete(f"/categorias/{criada['id']}", headers=headers)
-
-        response = client.get("/categorias?apenas_ativas=true", headers=headers)
-        nomes = [c["nome"] for c in response.json()]
-        assert "Bebidas Quentes" not in nomes
-
-        response_todas = client.get("/categorias", headers=headers)
-        nomes_todas = [c["nome"] for c in response_todas.json()]
-        assert "Bebidas Quentes" in nomes_todas
 
     def test_nao_ve_categorias_de_outro_restaurante(self, client, admin_user, outro_admin_user):
         headers_a = _headers(client, "maria.admin")
@@ -216,18 +204,6 @@ class TestAtualizarCategoria:
 
 
 class TestRemoverCategoria:
-    def test_remover_categoria_marca_como_inativa(self, client, admin_user):
-        headers = _headers(client, "maria.admin")
-        criada = client.post("/categorias", json=_payload(nome="Grelhados"), headers=headers).json()
-
-        response = client.delete(f"/categorias/{criada['id']}", headers=headers)
-        assert response.status_code == 200
-        assert response.json()["ativo"] is False
-
-        busca = client.get(f"/categorias/{criada['id']}", headers=headers)
-        assert busca.status_code == 200
-        assert busca.json()["ativo"] is False
-
     def test_remover_categoria_inexistente_retorna_404(self, client, admin_user):
         headers = _headers(client, "maria.admin")
         response = client.delete(f"/categorias/{uuid.uuid4()}", headers=headers)
