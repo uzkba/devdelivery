@@ -13,6 +13,7 @@ RECURSOS = [
     ("/admin/marmitas", "marmita_pronta", "meal_box_id"),
     ("/admin/combos", "combo_teste", "combo_id"),
     ("/alimentos", "alimento_arroz", "food_id"),
+    ("/produtos", "alimento_so_venda", "food_id"),
 ]
 
 
@@ -21,7 +22,7 @@ def hoje_fixo(monkeypatch):
     monkeypatch.setattr(svc, "hoje_local", lambda: SEXTA)
 
 
-@pytest.fixture(params=RECURSOS, ids=["marmita", "combo", "alimento"])
+@pytest.fixture(params=RECURSOS, ids=["marmita", "combo", "alimento", "produto"])
 def recurso(request):
     prefixo, nome_fixture, atributo = request.param
     alvo = request.getfixturevalue(nome_fixture)
